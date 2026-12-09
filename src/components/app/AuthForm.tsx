@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -52,9 +51,9 @@ export function AuthForm({ mode, providers }: { mode: "login" | "register"; prov
 
   return (
     <div className="flex w-full max-w-[400px] flex-col gap-6">
-      <Image src="/brand/logo-full.webp" alt="ARRR Studio DataBridge" width={900} height={511} priority sizes="224px" className="mx-auto h-auto w-56" />
       <div className="flex flex-col gap-2">
-        <h1 className="text-[28px] font-bold leading-[1.15] tracking-display">{isLogin ? t.auth.loginTitle : t.auth.registerTitle}</h1>
+        <span className="hud text-signal">{isLogin ? "// login" : "// register"}</span>
+        <h1 className="font-display text-[44px] font-black uppercase leading-[0.95]">{isLogin ? t.auth.loginTitle : t.auth.registerTitle}</h1>
         <p className="text-body-sm text-fg-2">{isLogin ? t.auth.loginSubtitle : t.auth.registerSubtitle}</p>
       </div>
       <Card className="p-6">

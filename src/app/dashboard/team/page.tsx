@@ -6,8 +6,9 @@ import { InviteLinkDialog, InviteLinksCard } from "@/components/app/InviteLinks"
 import { Plus } from "iconoir-react";
 import { Avatar, RobloxMark } from "@/components/app/Roblox";
 import { useApi, useWorkspace } from "@/components/app/workspace";
-import { Button, Card, ErrorBox, PageHeader, PanelHeader, Select, Skeleton, Tag } from "@/components/ui";
+import { Button, Card, ErrorBox, PanelHeader, Select, Skeleton, Tag } from "@/components/ui";
 import { useConfirm, useToast } from "@/components/ui/feedback";
+import { AppHeader } from "@/components/app/hud";
 import { useF, useI18n } from "@/i18n/client";
 import { api, errorMessage } from "@/lib/api";
 import type { Invite, Member, Role } from "@/lib/types";
@@ -76,7 +77,7 @@ export default function TeamPage() {
 
   return (
     <>
-      <PageHeader
+      <AppHeader
         title={tm.title}
         subtitle={tm.subtitle}
         actions={

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Database, Download, Search } from "iconoir-react";
 import { useApi } from "@/components/app/workspace";
-import { Button, Card, EmptyState, ErrorBox, Input, PageHeader, PanelHeader, Skeleton, Spinner, cn } from "@/components/ui";
+import { Button, Card, ErrorBox, Input, PanelHeader, Skeleton, Spinner, cn } from "@/components/ui";
 import { useToast } from "@/components/ui/feedback";
+import { AppHeader, Empty, ctaClass } from "@/components/app/hud";
 import { useF, useI18n } from "@/i18n/client";
 import { api, apiWithMeta, errorMessage } from "@/lib/api";
 import type { Side } from "@/lib/types";
@@ -41,19 +42,18 @@ export default function ExplorerPage() {
 
   return (
     <>
-      <PageHeader title={x.title} subtitle={x.subtitle} />
+      <AppHeader title={x.title} subtitle={x.subtitle} />
       {configs.loading ? (
         <Skeleton className="h-96" />
       ) : configs.error ? (
         <ErrorBox message={errorMessage(configs.error, t.errors)} onRetry={configs.reload} retry={t.common.retry} />
       ) : !configs.data?.length ? (
-        <EmptyState
+        <Empty
           icon={<Database />}
-          title={x.noConfigs}
-          body={t.datastores.emptyBody}
+          text={t.run.explorerEmpty}
           action={
-            <Link href="/dashboard/projects" className="text-body-sm text-link hover:underline">
-              {t.app.nav.projects}
+            <Link href="/dashboard/start" className={ctaClass}>
+              {t.app.nav.move}
             </Link>
           }
         />

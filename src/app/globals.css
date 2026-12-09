@@ -1,57 +1,55 @@
 @import "tailwindcss";
 
 /*
-  ARRR DataBridge — design tokens.
-  Arah: "dark server-rack terminal" (referensi Depot) + identitas logo ARRR DataBridge (hitam, chrome silver,
-  neon lime): kanvas hampir hitam, tangga permukaan grafit, hairline 1px, TANPA drop shadow (hanya inset
-  highlight), satu aksen lime logo = CTA utama & status sukses,
-  biru = link teks saja, ungu = tag/label dekoratif. Tidak ada warna kromatik keempat (merah/kuning hanya
-  untuk status galat/peringatan fungsional).
+  ARRR DataBridge — design tokens "Grid" (2026-12-09, acuan HUD cyberpunk hijau toksik).
+  Kanvas hitam kehijauan, permukaan zaitun gelap, hairline hijau redup, satu aksen lime toksik (#b6f23a)
+  = CTA utama, status aktif, garis data. Teks "bone" (putih tulang), bukan putih murni.
+  Kontras (dihitung): fg 14.9 · fg-2 8.3 · fg-3 ≥5.2 di permukaan terdalam; teks di lime 15:1.
+  Nama token lama dipertahankan (signal, link, lilac, ...) supaya semua komponen dashboard ikut berubah.
 */
 
 @theme {
-  /* Primitive → semantic (nama = peran, jangan dipakai di luar perannya) */
-  --color-canvas: #04040b;          /* level 0 — halaman */
-  --color-surface: #121113;         /* level 1 — kartu, panel, header */
-  --color-surface-2: #1a191b;       /* level 2 — panel bersarang, header panel, footer */
-  --color-surface-3: #232225;       /* level 3 — input, tombol sekunder, hover */
-  --color-line: #2b292d;            /* hairline utama */
-  --color-line-2: #323035;          /* divider kolom dalam panel */
-  --color-line-hover: #3c393f;      /* hover border tombol ghost */
-  --color-steel: #49474e;           /* ikon redup, border tengah */
+  --color-canvas: #060805;          /* level 0 — halaman */
+  --color-surface: #0c100a;         /* level 1 — kartu, panel, header */
+  --color-surface-2: #11170e;       /* level 2 — panel bersarang, header panel */
+  --color-surface-3: #182013;       /* level 3 — input, tombol sekunder, hover */
+  --color-line: #222c1b;            /* hairline utama */
+  --color-line-2: #2a3622;          /* divider dalam panel */
+  --color-line-hover: #3a4a2e;      /* hover border */
+  --color-steel: #4c5a40;           /* ikon redup */
 
-  --color-fg: #eeeef0;              /* teks utama */
-  --color-fg-heading: #e5e5e5;      /* judul/display */
-  --color-fg-2: #b5b2bc;            /* teks sekunder, placeholder, ikon */
-  --color-fg-3: #8b8994;            /* meta, nav tidak aktif, status pending (≥4.5:1 di permukaan) */
+  --color-fg: #e8ead8;              /* teks utama (bone) */
+  --color-fg-heading: #eef0dc;      /* judul/display */
+  --color-fg-2: #b3b9a0;            /* teks sekunder */
+  --color-fg-3: #8a927a;            /* meta, label HUD */
 
-  --color-signal: #6ee614;          /* lime logo — CTA utama (isi) + titik status sukses */
-  --color-signal-hi: #b8f830;       /* highlight lime (hover CTA, kilau) */
-  --color-signal-edge: #3d7a0c;     /* border CTA */
-  --color-moss: #2f5612;            /* border kartu/tag yang disorot */
-  --color-forest: #1a320b;          /* latar panel unggulan */
-  --color-fern: #15240c;            /* latar tag hijau */
+  --color-signal: #b6f23a;          /* lime toksik — CTA utama + status aktif */
+  --color-signal-hi: #d4ff6a;       /* hover CTA */
+  --color-signal-edge: #6f9a1f;     /* border CTA / kartu disorot */
+  --color-moss: #3a5418;            /* border kartu/tag disorot */
+  --color-forest: #1b2a0c;          /* latar panel unggulan */
+  --color-fern: #141f0a;            /* latar tag hijau */
 
-  --color-link: #70b8ff;            /* link teks saja — tidak pernah tombol */
-  --color-lilac: #baa7ff;           /* aksen ikon dekoratif */
-  --color-plum: #291f43;            /* border tag ungu */
-  --color-iris: #473876;            /* border label berkelompok */
-  --color-lavender: #e2ddfe;        /* teks label ungu */
+  --color-link: #cdee7a;            /* link teks */
+  --color-lilac: #a9c46b;           /* aksen dekoratif (dulu ungu → zaitun) */
+  --color-plum: #2a3618;            /* border tag dekoratif */
+  --color-iris: #3f5222;            /* border label berkelompok */
+  --color-lavender: #e1efbf;        /* teks label dekoratif */
 
-  --color-danger: #ff9592;          /* teks/ikon galat */
+  --color-danger: #ff9592;
   --color-danger-bg: #2a1013;
   --color-danger-edge: #5c1f26;
-  --color-warn: #f5c451;            /* teks/ikon peringatan */
+  --color-warn: #f5c451;
   --color-warn-bg: #2a2010;
   --color-warn-edge: #57431a;
 
-  --radius-xs: 2px;                 /* tag, item nav, ikon */
-  --radius-md: 6px;                 /* tombol, kartu, input */
-  --radius-lg: 10px;                /* dialog (jarang) */
+  --radius-xs: 0px;                 /* tag, item nav, ikon */
+  --radius-md: 2px;                 /* tombol, kartu, input */
+  --radius-lg: 4px;                /* dialog (jarang) */
 
-  --font-display: var(--font-rh-display), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-rh-text), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-rh-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: var(--font-grid-display), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-grid-text), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-grid-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --text-caption: 12px;
   --text-caption--line-height: 1.5;
@@ -70,7 +68,7 @@
   --text-display: 60px;
   --text-display--line-height: 1;
 
-  --shadow-inset: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  --shadow-inset: inset 0 1px 0 0 rgba(214, 255, 120, 0.05);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-fade-in: fade-in 160ms var(--ease-out);
@@ -112,20 +110,19 @@
     font-family: var(--font-sans);
     font-size: 16px;
     line-height: 1.5;
-    /* Body Red Hat Text: tracking +0.025em (ciri referensi; jangan dinormalkan) */
-    letter-spacing: 0.025em;
+    letter-spacing: 0.01em;
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     color: var(--color-fg-heading);
-    letter-spacing: 0;
+    letter-spacing: 0.01em;
     text-wrap: balance;
   }
   code, kbd, pre, samp { font-family: var(--font-mono); letter-spacing: 0; }
   ::selection { background: var(--color-forest); color: var(--color-fg); }
   :focus-visible {
-    outline: 2px solid var(--color-link);
+    outline: 2px solid var(--color-signal);
     outline-offset: 2px;
   }
   button, [role="button"], a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -164,3 +161,100 @@
   .reveal:not([data-seen]) { opacity: 0; transform: translateY(8px); }
 }
 .reveal { transition: opacity 420ms var(--ease-out), transform 420ms var(--ease-out); }
+
+/* ══ "Grid" — utilitas visual HUD (landing & marketing) ══ */
+
+/* Judul hero bertekstur: huruf dilubangi noise (seperti cat semprot aus). Mask SVG kecil, di-cache browser. */
+@utility text-grunge {
+  color: #e6e8d2;
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 1.75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  -webkit-mask-size: 240px;
+  mask-size: 240px;
+}
+
+/* Angka kontur (hanya garis tepi) untuk mengisi ruang kartu tanpa gambar. */
+@utility num-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--color-line-hover);
+}
+
+/* Sudut terpotong (chamfer) kanan-bawah & kiri-atas — tombol & panel HUD. */
+@utility chamfer {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+}
+@utility chamfer-lg {
+  clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
+}
+
+/* Label HUD: "// LABEL" mono kecil kapital. */
+@utility hud {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-fg-3);
+}
+
+/* Latar grid tipis + vignette hijau (dipasang sekali di layout marketing). */
+.grid-sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 70% 20%, rgba(150, 230, 40, 0.07), transparent 70%),
+    linear-gradient(rgba(182, 242, 58, 0.035) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgba(182, 242, 58, 0.035) 1px, transparent 1px) 0 0 / 48px 48px,
+    var(--color-canvas);
+}
+
+/* Tombol CTA dengan braket sudut (hanya CTA utama header). */
+.brackets {
+  position: relative;
+}
+.brackets::before,
+.brackets::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-color: var(--color-signal);
+  transition: transform 200ms var(--ease-out);
+}
+.brackets::before {
+  top: -5px;
+  left: -5px;
+  border-top: 1.5px solid;
+  border-left: 1.5px solid;
+}
+.brackets::after {
+  bottom: -5px;
+  right: -5px;
+  border-bottom: 1.5px solid;
+  border-right: 1.5px solid;
+}
+.brackets:hover::before {
+  transform: translate(-2px, -2px);
+}
+.brackets:hover::after {
+  transform: translate(2px, 2px);
+}
+
+/* Glow lime lembut untuk teks/garis data. */
+@utility glow {
+  text-shadow: 0 0 18px rgba(182, 242, 58, 0.45);
+}
+
+@keyframes blink {
+  50% { opacity: 0.35; }
+}
+@utility animate-blink {
+  animation: blink 1.6s steps(2, start) infinite;
+}
+
+@keyframes scan {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}

@@ -6,8 +6,9 @@ import { useMemo, useState } from "react";
 import { Check, NavArrowLeft, InfoCircle } from "iconoir-react";
 import { IssueList, Route, SideLabel } from "@/components/app/migration";
 import { useApi, useWorkspace } from "@/components/app/workspace";
-import { Button, Card, ErrorBox, Field, Input, PageHeader, Select, Skeleton, Tag, Textarea, cn } from "@/components/ui";
+import { Button, Card, ErrorBox, Field, Input, Select, Skeleton, Tag, Textarea, cn } from "@/components/ui";
 import { useToast } from "@/components/ui/feedback";
+import { AppHeader } from "@/components/app/hud";
 import { useF, useI18n } from "@/i18n/client";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import type { Migration, Side, Validation } from "@/lib/types";
@@ -104,7 +105,7 @@ export default function NewMigrationPage() {
         <NavArrowLeft className="size-4" aria-hidden="true" />
         {m.back}
       </Link>
-      <PageHeader title={m.new} subtitle={m.dryFirst} />
+      <AppHeader title={m.new} subtitle={m.dryFirst} />
 
       {/* Indikator langkah */}
       <ol className="grid grid-cols-5 gap-2" aria-label="Steps">

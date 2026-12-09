@@ -6,8 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { Database, Folder, NavArrowRight, Plus } from "iconoir-react";
 import { useApi, useWorkspace } from "@/components/app/workspace";
-import { Button, EmptyState, ErrorBox, PageHeader, Skeleton } from "@/components/ui";
+import { Button, ErrorBox, Skeleton } from "@/components/ui";
 import { Lazy } from "@/components/ui/feedback";
+import { AppHeader, Empty } from "@/components/app/hud";
 import { useI18n } from "@/i18n/client";
 import { errorMessage } from "@/lib/api";
 import type { Project } from "@/lib/types";
@@ -40,7 +41,7 @@ function Projects() {
 
   return (
     <>
-      <PageHeader title={p.title} subtitle={p.subtitle} actions={newBtn} />
+      <AppHeader title={p.title} subtitle={p.subtitle} actions={newBtn} />
       {list.loading ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((i) => (
@@ -50,7 +51,7 @@ function Projects() {
       ) : list.error ? (
         <ErrorBox message={errorMessage(list.error, t.errors)} onRetry={list.reload} retry={t.common.retry} />
       ) : !list.data?.length ? (
-        <EmptyState icon={<Folder />} title={p.emptyTitle} body={p.emptyBody} action={newBtn} />
+        <Empty icon={<Folder />} text={p.emptyBody} action={newBtn} />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {list.data.map((proj, i) => (

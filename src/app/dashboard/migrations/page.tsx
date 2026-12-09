@@ -4,14 +4,14 @@ import Link from "next/link";
 import { DataTransferBoth, Plus } from "iconoir-react";
 import { MigrationStatusPill, Route } from "@/components/app/migration";
 import { useApi, useWorkspace } from "@/components/app/workspace";
-import { EmptyState, ErrorBox, PageHeader, Skeleton } from "@/components/ui";
+import { ErrorBox, Skeleton } from "@/components/ui";
 import { ProgressBar } from "@/components/ui/feedback";
+import { AppHeader, Empty, ctaClass } from "@/components/app/hud";
 import { useF, useI18n } from "@/i18n/client";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import type { Migration } from "@/lib/types";
 
-const newBtn = "inline-flex h-10 items-center gap-2 rounded-md border border-signal-edge bg-signal px-5 text-body-sm font-semibold text-canvas shadow-inset hover:bg-signal-hi";
 
 export default function MigrationsPage() {
   const { t, locale } = useI18n();
@@ -20,15 +20,15 @@ export default function MigrationsPage() {
   const list = useApi<Migration[]>("/migrations");
   const m = f.mig;
   const action = can("migrations.run") && (
-    <Link href="/dashboard/migrations/new" className={newBtn}>
+    <Link href="/dashboard/start" className={ctaClass}>
       <Plus className="size-4" aria-hidden="true" />
-      {m.new}
+      {t.overview.newMove}
     </Link>
   );
 
   return (
     <>
-      <PageHeader title={m.title} subtitle={m.subtitle} actions={action} />
+      <AppHeader title={t.app.nav.migrations} subtitle={t.flow.lead} actions={action} />
       {list.loading ? (
         <div className="flex flex-col gap-3">
           <Skeleton className="h-28" />
@@ -37,7 +37,7 @@ export default function MigrationsPage() {
       ) : list.error ? (
         <ErrorBox message={errorMessage(list.error, t.errors)} onRetry={list.reload} retry={t.common.retry} />
       ) : !list.data?.length ? (
-        <EmptyState icon={<DataTransferBoth />} title={m.emptyTitle} body={m.emptyBody} action={action} />
+        <Empty icon={<DataTransferBoth />} text={t.run.emptyBody} action={action} />
       ) : (
         <ul className="flex flex-col gap-3">
           {list.data.map((mg) => (

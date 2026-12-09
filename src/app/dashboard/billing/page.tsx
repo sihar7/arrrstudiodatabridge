@@ -3,8 +3,9 @@
 import { useRef, useState } from "react";
 import { Check, Copy, CloudUpload } from "iconoir-react";
 import { useApi, useWorkspace } from "@/components/app/workspace";
-import { Button, Card, ErrorBox, PageHeader, PanelHeader, Skeleton, Tag, cn } from "@/components/ui";
+import { Button, Card, ErrorBox, PanelHeader, Skeleton, Tag, cn } from "@/components/ui";
 import { useConfirm, useToast } from "@/components/ui/feedback";
+import { AppHeader } from "@/components/app/hud";
 import { fmt, useF, useI18n } from "@/i18n/client";
 import { api, apiUpload, errorMessage } from "@/lib/api";
 import type { Order } from "@/lib/types";
@@ -67,7 +68,7 @@ export default function BillingPage() {
 
   return (
     <>
-      <PageHeader title={b.title} subtitle={b.subtitle} />
+      <AppHeader title={b.title} subtitle={b.subtitle} />
 
       <Card highlighted={d.plan !== "free"} className="flex flex-col gap-2 p-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">

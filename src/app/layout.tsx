@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Red_Hat_Display, Red_Hat_Mono, Red_Hat_Text } from "next/font/google";
+import { Big_Shoulders, Chakra_Petch, JetBrains_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { FeedbackProvider } from "@/components/ui/feedback";
 import { I18nProvider } from "@/i18n/client";
@@ -7,12 +7,11 @@ import { features } from "@/i18n/features";
 import { getDict } from "@/i18n/server";
 import "./globals.css";
 
-// Tiga keluarga Red Hat: Display (judul), Text (body/UI), Mono (kode, ID, status).
-// Judul = elemen LCP: "optional" → tidak ada swap terlambat (LCP tidak menunggu font); font ter-cache untuk kunjungan berikutnya
-const display = Red_Hat_Display({ subsets: ["latin"], variable: "--font-rh-display", display: "optional" });
-// Hanya font judul (elemen LCP) yang di-preload; body & mono menyusul dengan fallback metrik (tanpa CLS)
-const text = Red_Hat_Text({ subsets: ["latin"], variable: "--font-rh-text", display: "swap", preload: false });
-const mono = Red_Hat_Mono({ subsets: ["latin"], variable: "--font-rh-mono", display: "swap", preload: false });
+// "Grid": Big Shoulders (judul kondensasi tebal, dipakai bertekstur di hero), Chakra Petch (teks/UI bersudut teknis),
+// JetBrains Mono (label HUD, ID, status). Judul = elemen LCP → "optional" tanpa swap terlambat.
+const display = Big_Shoulders({ subsets: ["latin"], weight: ["700", "900"], variable: "--font-grid-display", display: "optional" });
+const text = Chakra_Petch({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-grid-text", display: "swap", preload: false });
+const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-grid-mono", display: "swap", preload: false });
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t, locale } = await getDict();
@@ -33,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { themeColor: "#04040b", colorScheme: "dark" };
+export const viewport: Viewport = { themeColor: "#060805", colorScheme: "dark" };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const { locale, t } = await getDict();

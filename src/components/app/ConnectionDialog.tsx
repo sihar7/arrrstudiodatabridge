@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Eye, EyeClosed, InfoCircle } from "iconoir-react";
 import { Button, Dialog, Field, Input } from "@/components/ui";
 import { useToast } from "@/components/ui/feedback";
 import { useI18n } from "@/i18n/client";
-import { api, errorMessage, fieldErrors } from "@/lib/api";
+import { api, fieldErrors } from "@/lib/api";
 import type { Connection } from "@/lib/types";
+import { Problem } from "./hud";
 
 // Dialog koneksi: buat baru / ganti nama / ganti key (rotasi). Key tidak pernah diisi ulang dari server.
 export default function ConnectionDialog({
@@ -24,12 +26,24 @@ export default function ConnectionDialog({
   const toast = useToast();
   const c = t.connections;
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [show, setShow] = useState(false);
 
   const title = mode === "create" ? c.addTitle : mode === "rotate" ? c.rotateTitle : c.rename;
-  const desc = mode === "create" ? c.addBody : mode === "rotate" ? c.rotateBody : undefined;
+  const guide = (
+    <Link href="/docs/api-key" target="_blank" className="text-link underline-offset-4 hover:underline">
+      {t.flow.guide}
+    </Link>
+  );
+  const desc =
+    mode === "create" ? (
+      <>
+        {c.addBody} {guide}
+      </>
+    ) : mode === "rotate" ? (
+      c.rotateBody
+    ) : undefined;
 
   async function submit(form: FormData) {
     setBusy(true);
@@ -48,7 +62,7 @@ export default function ConnectionDialog({
       onSaved(saved);
       onClose();
     } catch (e) {
-      setError(errorMessage(e, t.errors));
+      setError(e);
       setFields(fieldErrors(e));
       setBusy(false);
     }
@@ -80,11 +94,7 @@ export default function ConnectionDialog({
           void submit(new FormData(e.currentTarget));
         }}
       >
-        {error && (
-          <p role="alert" className="rounded-md border border-danger-edge bg-danger-bg px-3 py-2 text-body-sm text-danger">
-            {error}
-          </p>
-        )}
+        {error != null && <Problem error={error} />}
         {mode !== "rotate" && (
           <Field label={c.name} error={fields.name}>
             {(id, d) => (

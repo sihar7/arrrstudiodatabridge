@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowRight, InfoCircle, WarningTriangle } from "iconoir-react";
+import { ArrowRight, InfoCircle } from "iconoir-react";
 import { Tag } from "@/components/ui";
-import { useF } from "@/i18n/client";
+import { useF, useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import type { MigrationStatus, Side, Validation } from "@/lib/types";
+import { Problem } from "./hud";
 
-// Komponen bersama halaman migrasi: pil status & ringkasan sumber → tujuan.
+// Komponen bersama halaman pindahan: pil status, ringkasan game lama → game baru, daftar masalah.
 
 const tone: Record<MigrationStatus, { dot: string; text: string; pulse?: boolean }> = {
   draft: { dot: "bg-fg-3", text: "text-fg-2" },
@@ -21,15 +22,15 @@ const tone: Record<MigrationStatus, { dot: string; text: string; pulse?: boolean
 };
 
 export function MigrationStatusPill({ status, dryRun }: { status: MigrationStatus; dryRun?: boolean }) {
-  const f = useF();
-  const t = tone[status];
+  const { t } = useI18n();
+  const s = tone[status];
   return (
     <span className="inline-flex items-center gap-2">
-      <span className={cn("inline-flex items-center gap-2 font-mono text-body-sm tracking-normal", t.text)}>
-        <span className={cn("size-2 rounded-full", t.dot, t.pulse && "motion-keep animate-pulse")} aria-hidden="true" />
-        {f.mig.status[status]}
+      <span className={cn("inline-flex items-center gap-2 font-mono text-body-sm tracking-normal", s.text)}>
+        <span className={cn("size-2 rounded-full", s.dot, s.pulse && "motion-keep animate-pulse")} aria-hidden="true" />
+        {t.run.status[status]}
       </span>
-      {dryRun && status !== "draft" && <Tag tone="violet">{f.mig.dry}</Tag>}
+      {dryRun && status !== "draft" && <Tag tone="violet">{t.run.test}</Tag>}
     </span>
   );
 }
@@ -58,23 +59,23 @@ export function Route({ source, destination }: { source: Side; destination: Side
 
 export const ACTIVE: MigrationStatus[] = ["queued", "running", "cancelling"];
 
-/** Daftar galat (merah) & peringatan (kuning) hasil validasi migrasi. */
+/** Masalah (merah, dengan cara memperbaiki) & peringatan (kuning) hasil validasi. */
 export function IssueList({ v }: { v: Validation }) {
+  const { t } = useI18n();
   const f = useF();
+  const side = (d?: string) => (!d ? undefined : d.replace(/^source/, t.flow.sideOld).replace(/^destination/, t.flow.sideNew));
   if (v.ok && !v.warnings.length) return <p className="text-body-sm text-signal">{f.mig.allGood}</p>;
   return (
     <ul className="flex flex-col gap-2">
       {v.errors.map((e, i) => (
-        <li key={`e${i}`} className="flex gap-2 rounded-md border border-danger-edge bg-danger-bg px-3 py-2 text-body-sm text-danger">
-          <WarningTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {f.mig.issues[e.code] ?? e.code}
-          {e.detail && <span className="font-mono text-caption opacity-80">({e.detail})</span>}
+        <li key={`e${i}`}>
+          <Problem code={e.code} detail={side(e.detail)} />
         </li>
       ))}
       {v.warnings.map((w, i) => (
-        <li key={`w${i}`} className="flex gap-2 rounded-md border border-warn-edge bg-warn-bg/50 px-3 py-2 text-body-sm text-warn">
+        <li key={`w${i}`} className="flex gap-2 border border-warn-edge bg-warn-bg/50 px-3 py-2 text-body-sm text-warn">
           <InfoCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {f.mig.issues[w.code] ?? w.code}
+          {w.code === "SAME_UNIVERSE" ? t.flow.sameGameNote : (f.mig.issues[w.code] ?? w.code)}
         </li>
       ))}
     </ul>

@@ -46,3 +46,13 @@ export async function getInvite(token: string): Promise<{ data?: { workspaceName
     return { error: { code: "NETWORK" } };
   }
 }
+
+/** Status API untuk penanda "Sistem online" di header marketing. Timeout pendek, di-cache 30 dtk. */
+export async function getHealth(): Promise<boolean> {
+  try {
+    const res = await fetch(`${API}/health`, { next: { revalidate: 30 }, signal: AbortSignal.timeout(1500) });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

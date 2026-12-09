@@ -1,13 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { RobloxButton, RobloxMark } from "@/components/app/Roblox";
-import { EditPencil, Key, CloudSync, Plus, RefreshDouble, Trash, WarningTriangle } from "iconoir-react";
+import { EditPencil, Key, CloudSync, Plus, RefreshDouble, Trash } from "iconoir-react";
 import { useApi, useWorkspace } from "@/components/app/workspace";
-import { Button, Card, EmptyState, ErrorBox, PageHeader, Skeleton, StatusDot, Tag } from "@/components/ui";
+import { Button, Card, ErrorBox, Skeleton, StatusDot, Tag } from "@/components/ui";
 import { useConfirm, useToast } from "@/components/ui/feedback";
+import { AppHeader, Empty, Problem, ctaClass } from "@/components/app/hud";
 import { useF, useI18n } from "@/i18n/client";
 import { api, errorMessage } from "@/lib/api";
 import type { Connection } from "@/lib/types";
@@ -51,7 +53,7 @@ function Connections() {
 
   return (
     <>
-      <PageHeader
+      <AppHeader
         title={c.title}
         subtitle={c.subtitle}
         actions={
@@ -71,6 +73,14 @@ function Connections() {
         }
       />
       {!manage && <p className="text-body-sm text-fg-3">{t.app.readOnly}</p>}
+      {params.get("connected") && (
+        <div className="flex flex-col gap-3 border border-moss bg-fern px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-body-sm text-fg">{f.roblox.connected}</p>
+          <Link href="/dashboard/start" className={ctaClass}>
+            {t.flow.continue}
+          </Link>
+        </div>
+      )}
 
       {list.loading ? (
         <div className="flex flex-col gap-3">
@@ -80,23 +90,14 @@ function Connections() {
       ) : list.error ? (
         <ErrorBox message={errorMessage(list.error, t.errors)} onRetry={list.reload} retry={t.common.retry} />
       ) : !list.data?.length ? (
-        <EmptyState
+        <Empty
           icon={<CloudSync />}
-          title={c.emptyTitle}
-          body={c.emptyBody}
+          text={c.emptyBody}
           action={
             manage && (
-              <div className="flex flex-col items-center gap-3">
-                {providers.robloxConnect && (
-                  <>
-                    <RobloxButton href={connectHref} label={f.roblox.connect} variant="primary" />
-                    <p className="max-w-sm text-caption text-fg-3">{f.roblox.connectBody}</p>
-                  </>
-                )}
-                <Button variant={providers.robloxConnect ? "ghost" : "primary"} icon={<Plus className="size-4" aria-hidden="true" />} onClick={() => setDialog({ mode: "create" })}>
-                  {providers.robloxConnect ? f.roblox.apiKeyAlt : c.add}
-                </Button>
-              </div>
+              <Link href="/dashboard/start" className={ctaClass}>
+                {t.flow.connectTitle}
+              </Link>
             )
           }
         />
@@ -227,10 +228,9 @@ function ConnectionCard({
       </div>
 
       {conn.lastError && (
-        <p className="flex items-start gap-2 border-b border-line bg-danger-bg/50 px-5 py-3 text-body-sm text-danger" role="status">
-          <WarningTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {t.errors[conn.lastError] ?? conn.lastError}
-        </p>
+        <div className="border-b border-line p-4">
+          <Problem code={conn.lastError} />
+        </div>
       )}
 
       <dl className="grid gap-px bg-line sm:grid-cols-3 [&>div]:bg-surface [&>div]:p-5 rounded-b-md overflow-hidden">

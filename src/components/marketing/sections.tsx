@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, Check, Database, Lock, ShieldCheck, Timer } from "iconoir-react";
@@ -8,25 +9,30 @@ import { cn } from "@/lib/cn";
 
 // Section marketing yang dipakai ulang di landing & halaman /features, /how-it-works, /pricing.
 
-const btn = "inline-flex h-10 items-center justify-center gap-2 rounded-md px-5 text-body-sm font-medium shadow-inset transition-[filter,border-color,background-color] duration-150";
-export const btnPrimary = `${btn} border border-signal-edge bg-signal font-semibold text-canvas hover:bg-signal-hi`;
-export const btnGhost = `${btn} border border-line text-fg hover:border-line-hover hover:bg-surface`;
-export const btnUtility = "inline-flex h-9 items-center rounded-md border border-line bg-surface-2 px-4 text-body-sm font-medium text-fg shadow-inset hover:bg-surface-3";
+// Tombol "Grid": mono kapital, sudut tegas. Primer = lime toksik (satu per layar), ghost = hairline.
+const btn = "inline-flex h-10 items-center whitespace-nowrap justify-center gap-2 px-5 font-mono text-[12px] font-medium uppercase tracking-[0.12em] transition-[background-color,border-color,color,transform] duration-150 active:translate-y-px";
+export const btnPrimary = `${btn} border border-signal bg-signal text-canvas hover:bg-signal-hi`;
+export const btnGhost = `${btn} border border-line-hover text-fg hover:border-signal hover:text-signal`;
+export const btnUtility = "inline-flex h-9 items-center border border-line bg-surface-2 px-4 font-mono text-[12px] uppercase tracking-[0.1em] text-fg hover:border-line-hover";
 
 type L = Dict["landing"];
 
-export function Section({ id, title, note, more, children, first }: { id?: string; title?: string; note?: string; more?: { href: string; label: string }; children: ReactNode; first?: boolean }) {
+// Visual sinematik untuk tiga fitur inti pertama (migrasi, lintas-game → explorer, verifikasi).
+const featureArt: (string | undefined)[] = ["/grid/feat-migrate.webp", undefined, undefined, "/grid/feat-verify.webp", undefined, "/grid/feat-explorer.webp"];
+
+export function Section({ id, label, title, note, more, children, first }: { id?: string; label?: string; title?: string; note?: string; more?: { href: string; label: string }; children: ReactNode; first?: boolean }) {
   return (
     <section id={id} className={cn("scroll-mt-16", !first && "border-t border-line")}>
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-5 py-16 sm:px-8 sm:py-20">
+      <div className="mx-auto flex max-w-[1320px] flex-col gap-10 px-5 py-16 sm:px-8 sm:py-24">
         {(title || note) && (
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex max-w-3xl flex-col gap-3">
-            {title && <h2 className="font-display text-[30px] font-bold leading-[1.11] tracking-display sm:text-h">{title}</h2>}
-            {note && <p className="text-body-sm text-fg-3">{note}</p>}
+            {label && <span className="hud text-signal">{label}</span>}
+            {title && <h2 className="font-display text-[38px] font-black uppercase leading-[0.95] sm:text-[52px]">{title}</h2>}
+            {note && <p className="max-w-2xl text-body-sm text-fg-2">{note}</p>}
           </div>
           {more && (
-            <Link href={more.href} className="flex shrink-0 items-center gap-1.5 text-body-sm font-medium text-link hover:underline">
+            <Link href={more.href} className="hud flex h-11 shrink-0 items-center gap-2 border border-line px-4 text-fg transition-colors hover:border-signal hover:text-signal">
               {more.label}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
@@ -42,9 +48,12 @@ export function Section({ id, title, note, more, children, first }: { id?: strin
 /** Kepala halaman marketing (h1, rata kiri seperti hero). */
 export function PageIntro({ title, subtitle, children }: { title: string; subtitle: string; children?: ReactNode }) {
   return (
-    <section className="mx-auto max-w-[1200px] px-5 pb-6 pt-16 sm:px-8 sm:pt-20">
-      <div className="flex max-w-3xl flex-col gap-5">
-        <h1 className="font-display text-[36px] font-bold leading-[1.08] tracking-display sm:text-h-lg">{title}</h1>
+    <section className="mx-auto max-w-[1320px] px-5 pb-6 pt-16 sm:px-8 sm:pt-20">
+      <div className="flex max-w-4xl flex-col gap-5">
+        <p className="hud flex items-center gap-2 text-signal">
+          <span aria-hidden>▶</span> ARRR DataBridge
+        </p>
+        <h1 className="text-grunge font-display text-[52px] font-black uppercase leading-[0.9] sm:text-[84px]">{title}</h1>
         <p className="text-sub text-fg-2">{subtitle}</p>
         {children}
       </div>
@@ -58,12 +67,22 @@ export function FeatureGrid({ l, soon }: { l: L; soon: string }) {
       {l.features.map((f, i) => (
         <li key={f.title}>
           <Reveal delay={i * 40} className="h-full">
-            <article className={cn("flex h-full flex-col gap-3 rounded-md border bg-surface p-6 shadow-inset", i === 0 ? "border-moss" : "border-line")}>
+            <article className={cn("group relative flex h-full flex-col gap-3 overflow-hidden border bg-surface p-6 transition-colors hover:border-signal-edge", i === 0 ? "border-signal-edge" : "border-line")}>
+              {featureArt[i] ? (
+                <div className="relative -mx-6 -mt-6 mb-3 aspect-[16/8] overflow-hidden border-b border-line">
+                  <Image src={featureArt[i]} alt="" fill sizes="(min-width: 1024px) 400px, 100vw" className="object-cover transition-transform duration-700 group-hover:scale-105" />
+                </div>
+              ) : (
+                // Kartu tanpa gambar: nomor kontur besar mengisi ruang, teks turun ke dasar kartu (sejajar dengan kartu bergambar).
+                <span aria-hidden className="num-outline pointer-events-none mb-auto select-none font-display text-[clamp(5rem,9vw,8.5rem)] font-black leading-[0.8] transition-colors group-hover:[-webkit-text-stroke-color:var(--color-signal)]">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+              )}
               <div className="flex items-center justify-between gap-2">
-                <span className={cn("text-caption font-medium uppercase tracking-[0.3px]", i === 0 ? "text-signal" : "text-fg-3")}>{f.label}</span>
+                <span className={cn("hud", i === 0 && "text-signal")}>{`// ${String(i + 1).padStart(2, "0")} · ${f.label}`}</span>
                 {f.soon && <Tag tone="violet">{soon}</Tag>}
               </div>
-              <h3 className="text-h-sm font-semibold">{f.title}</h3>
+              <h3 className="font-display text-[26px] font-bold uppercase leading-none">{f.title}</h3>
               <p className="text-body-sm text-fg-2">{f.body}</p>
             </article>
           </Reveal>
@@ -75,11 +94,11 @@ export function FeatureGrid({ l, soon }: { l: L; soon: string }) {
 
 export function HowSteps({ l }: { l: L }) {
   return (
-    <ol className="grid overflow-hidden rounded-md border border-line bg-surface shadow-inset md:grid-cols-4">
+    <ol className="grid overflow-hidden border border-line bg-surface md:grid-cols-4">
       {l.how.map((s, i) => (
-        <li key={s.title} className="flex flex-col gap-3 border-line p-6 max-md:border-b max-md:last:border-b-0 md:border-r md:last:border-r-0">
-          <span className="font-mono text-body-sm tracking-normal text-fg-3">{String(i + 1).padStart(2, "0")}</span>
-          <h3 className="text-sub font-semibold">{s.title}</h3>
+        <li key={s.title} className="relative flex flex-col gap-3 border-line p-6 max-md:border-b max-md:last:border-b-0 md:border-r md:last:border-r-0">
+          <span className="font-display text-[56px] font-black leading-none text-signal/90 glow">{String(i + 1).padStart(2, "0")}</span>
+          <h3 className="font-mono text-[14px] uppercase tracking-[0.1em] text-fg">{s.title}</h3>
           <p className="text-body-sm text-fg-2">{s.body}</p>
         </li>
       ))}
@@ -90,14 +109,14 @@ export function HowSteps({ l }: { l: L }) {
 export function SafetyBlock({ l }: { l: L }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-      <ul className="grid gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-2">
+      <ul className="grid gap-px overflow-hidden border border-line bg-line sm:grid-cols-2">
         {l.safety.map((s, i) => {
           const Icon = [Database, ShieldCheck, Lock, Check][i] ?? Check;
           return (
             <li key={s.title} className="flex gap-4 bg-surface p-6">
               <Icon className="mt-0.5 size-5 shrink-0 text-signal" aria-hidden="true" />
               <div className="flex flex-col gap-1">
-                <h3 className="text-body font-semibold">{s.title}</h3>
+                <h3 className="font-mono text-[14px] uppercase tracking-[0.08em] text-fg">{s.title}</h3>
                 <p className="text-body-sm text-fg-2">{s.body}</p>
               </div>
             </li>
@@ -105,7 +124,7 @@ export function SafetyBlock({ l }: { l: L }) {
         })}
       </ul>
       <Reveal>
-        <aside className="flex h-full flex-col gap-3 rounded-md border border-warn-edge bg-warn-bg/40 p-6">
+        <aside className="chamfer flex h-full flex-col gap-3 border border-warn-edge bg-warn-bg/40 p-6">
           <h3 className="flex items-center gap-2 text-body font-semibold text-warn">
             <Timer className="size-5 shrink-0" aria-hidden="true" />
             {l.cutoverTitle}
@@ -123,16 +142,16 @@ export function PricingGrid({ l, ctaHref }: { l: L; ctaHref: string }) {
       {l.plans.map((p, i) => (
         <li key={p.name}>
           <Reveal delay={i * 40} className="h-full">
-            <article className={cn("flex h-full flex-col gap-5 rounded-md border p-6 shadow-inset", p.featured ? "border-moss bg-forest/40" : "border-line bg-surface")}>
+            <article className={cn("flex h-full flex-col gap-5 border p-6", p.featured ? "chamfer border-signal-edge bg-forest/50" : "border-line bg-surface")}>
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sub font-semibold">{p.name}</h3>
+                  <h3 className="font-mono text-[15px] uppercase tracking-[0.12em] text-fg">{p.name}</h3>
                   {p.featured && <Tag tone="green">Popular</Tag>}
                 </div>
                 <p className="text-caption text-fg-3">{p.target}</p>
               </div>
               <p className="flex items-baseline gap-1">
-                <span className="font-display text-[32px] font-bold leading-none tracking-display text-fg-heading">{p.price}</span>
+                <span className="font-display text-[44px] font-black leading-none text-fg-heading">{p.price}</span>
                 <span className="text-body-sm text-fg-3">{p.period}</span>
               </p>
               <ul className="flex flex-1 flex-col gap-2">
@@ -143,7 +162,7 @@ export function PricingGrid({ l, ctaHref }: { l: L; ctaHref: string }) {
                   </li>
                 ))}
               </ul>
-              <Link href={ctaHref} className={btnGhost}>
+              <Link href={ctaHref} className={p.featured ? btnPrimary : btnGhost}>
                 {p.cta}
               </Link>
             </article>
@@ -164,9 +183,9 @@ export function MigrationPreview({ l, className }: { l: L; className?: string })
     { key: "Player_10482318", state: "pending" },
   ];
   const label = { done: l.panelDone, skip: l.panelSkipped, write: l.panelWriting, pending: l.panelPending };
-  const dot = { done: "bg-signal", skip: "bg-fg-3", write: "bg-link", pending: "bg-steel" };
+  const dot = { done: "bg-signal", skip: "bg-fg-3", write: "bg-signal-hi animate-blink", pending: "bg-steel" };
   return (
-    <figure className={cn("overflow-hidden rounded-md border border-line bg-surface shadow-inset", className)} aria-label="Example migration job">
+    <figure className={cn("overflow-hidden border border-line bg-surface", className)} aria-label="Example migration job">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-2 px-4 py-3 font-mono text-body-sm tracking-normal">
         <span className="text-fg-2">
           {l.panelTitle} <span className="text-fg-3">·</span> <span className="text-fg">job_7f3a</span>
@@ -207,8 +226,8 @@ export function MigrationPreview({ l, className }: { l: L; className?: string })
         ))}
       </div>
       <div className="border-t border-line px-4 py-3">
-        <div className="h-1 overflow-hidden rounded-xs bg-surface-3">
-          <div className="h-full w-[45%] rounded-xs bg-signal" />
+        <div className="h-1 overflow-hidden bg-surface-3">
+          <div className="h-full w-[45%] bg-signal shadow-[0_0_10px_var(--color-signal)]" />
         </div>
       </div>
     </figure>

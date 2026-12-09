@@ -4,8 +4,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Avatar, RobloxButton, RobloxMark } from "@/components/app/Roblox";
 import { useWorkspace } from "@/components/app/workspace";
-import { Button, Card, Field, Input, PageHeader, Select, Tag } from "@/components/ui";
+import { Button, Card, Field, Input, Select, Tag } from "@/components/ui";
 import { useConfirm, useToast } from "@/components/ui/feedback";
+import { AppHeader } from "@/components/app/hud";
 import { useF, useI18n, useSetLocale } from "@/i18n/client";
 import { api, errorMessage } from "@/lib/api";
 
@@ -96,7 +97,7 @@ function Settings() {
 
   return (
     <>
-      <PageHeader title={s.title} />
+      <AppHeader title={s.title} />
       <Section title={s.profile} body={s.profileBody}>
         <form onSubmit={saveProfile} className="flex flex-col gap-4">
           <Field label={t.auth.name}>{(id) => <Input id={id} name="name" defaultValue={me.user.name} required maxLength={80} />}</Field>

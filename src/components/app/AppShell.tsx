@@ -21,7 +21,7 @@ import {
   ShieldCheck,
   CloudSync,
 } from "iconoir-react";
-import { Button, Dialog, Field, Input, Logo, Select, Tag, cn } from "@/components/ui";
+import { Button, Dialog, Field, Input, Logo, Select, cn } from "@/components/ui";
 import { useToast } from "@/components/ui/feedback";
 import { useF, useI18n } from "@/i18n/client";
 import { api, errorMessage } from "@/lib/api";
@@ -30,7 +30,7 @@ import { LocaleSwitch } from "./LocaleSwitch";
 import { Avatar } from "./Roblox";
 import { useWorkspace } from "./workspace";
 
-type NavItem = { href: string; label: string; icon: ReactNode; soon?: boolean };
+type NavItem = { href: string; label: string; icon: ReactNode };
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useI18n();
@@ -51,32 +51,47 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   const n = t.app.nav;
-  const groups: { label?: string; items: NavItem[] }[] = [
-    {
-      items: [
-        { href: "/dashboard", label: n.overview, icon: <HomeSimple /> },
-        { href: "/dashboard/projects", label: n.projects, icon: <Folder /> },
-        { href: "/dashboard/connections", label: n.connections, icon: <CloudSync /> },
-      ],
-    },
-    {
-      label: n.sectionData,
-      items: [
-        { href: "/dashboard/migrations", label: n.migrations, icon: <DataTransferBoth /> },
-        { href: "/dashboard/explorer", label: n.explorer, icon: <Search /> },
-        { href: "/dashboard/backups", label: n.backups, icon: <Archive />, soon: true },
-      ],
-    },
-    {
-      label: n.sectionWorkspace,
-      items: [
-        { href: "/dashboard/team", label: n.team, icon: <Group /> },
-        { href: "/dashboard/billing", label: f.nav.billing, icon: <CreditCard /> },
-        { href: "/dashboard/settings", label: n.settings, icon: <Settings /> },
-      ],
-    },
-    ...(me.user.isAdmin ? [{ label: "Platform", items: [{ href: "/admin", label: f.nav.admin, icon: <ShieldCheck /> }] }] : []),
+  // Menu utama = alur pindahan data; pengaturan teknis (key, proyek, tim, tagihan) dilipat di "Lainnya"
+  const main: NavItem[] = [
+    { href: "/dashboard", label: n.overview, icon: <HomeSimple /> },
+    { href: "/dashboard/start", label: n.move, icon: <DataTransferBoth /> },
+    { href: "/dashboard/migrations", label: n.migrations, icon: <Archive /> },
+    { href: "/dashboard/explorer", label: n.explorer, icon: <Search /> },
   ];
+  const more: NavItem[] = [
+    { href: "/dashboard/connections", label: n.connections, icon: <CloudSync /> },
+    { href: "/dashboard/projects", label: n.projects, icon: <Folder /> },
+    { href: "/dashboard/team", label: n.team, icon: <Group /> },
+    { href: "/dashboard/billing", label: f.nav.billing, icon: <CreditCard /> },
+    { href: "/dashboard/settings", label: n.settings, icon: <Settings /> },
+    ...(me.user.isAdmin ? [{ href: "/admin", label: f.nav.admin, icon: <ShieldCheck /> }] : []),
+  ];
+  const isActive = (href: string) => (href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
+  const inMore = more.some((it) => isActive(it.href));
+  const [moreOpen, setMoreOpen] = useState(inMore);
+  // Masuk ke halaman di "Lainnya" → grup otomatis terbuka (disesuaikan saat render)
+  if (inMore && !moreOpen) setMoreOpen(true);
+
+  const link = (it: NavItem) => {
+    const active = isActive(it.href);
+    return (
+      <Link
+        key={it.href}
+        href={it.href}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "relative flex h-11 items-center gap-3 px-3 text-body-sm font-medium transition-colors lg:h-9 [&_svg]:size-[18px] [&_svg]:shrink-0",
+          active ? "bg-surface-3 text-fg" : "text-fg-2 hover:bg-surface-2 hover:text-fg",
+        )}
+      >
+        {active && <span className="absolute inset-y-1.5 left-0 w-0.5 bg-signal" aria-hidden="true" />}
+        <span aria-hidden="true" className={active ? "text-signal" : undefined}>
+          {it.icon}
+        </span>
+        {it.label}
+      </Link>
+    );
+  };
 
   const sidebar = (
     <div className="flex h-full flex-col">
@@ -89,34 +104,27 @@ export function AppShell({ children }: { children: ReactNode }) {
         <WorkspaceSwitcher />
       </div>
       <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2" aria-label="Dashboard">
-        {groups.map((g, gi) => (
-          <div key={gi} className="flex flex-col gap-0.5">
-            {g.label && <p className="px-3 pb-1.5 text-caption font-medium uppercase tracking-[0.3px] text-fg-3">{g.label}</p>}
-            {g.items.map((it) => {
-              const active = it.href === "/dashboard" ? pathname === it.href : pathname.startsWith(it.href);
-              const cls = cn(
-                "flex h-9 items-center gap-3 rounded-xs px-3 text-body-sm font-medium transition-colors [&_svg]:size-[18px] [&_svg]:shrink-0",
-                active ? "bg-surface-3 text-fg" : "text-fg-2 hover:bg-surface-2 hover:text-fg",
-              );
-              if (it.soon)
-                return (
-                  <span key={it.href} className={cn(cls, "cursor-not-allowed text-fg-3 hover:bg-transparent hover:text-fg-3")} aria-disabled="true">
-                    <span aria-hidden="true">{it.icon}</span>
-                    <span className="flex-1">{it.label}</span>
-                    <Tag tone="violet">{t.common.soon}</Tag>
-                  </span>
-                );
-              return (
-                <Link key={it.href} href={it.href} className={cls} aria-current={active ? "page" : undefined}>
-                  <span aria-hidden="true" className={active ? "text-signal" : undefined}>
-                    {it.icon}
-                  </span>
-                  {it.label}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+        <div className="flex flex-col gap-0.5">{main.map(link)}</div>
+        <div className="flex flex-col gap-0.5">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={moreOpen}
+            aria-controls="nav-more"
+            className="flex h-11 items-center justify-between px-3 text-left hover:text-fg lg:h-8"
+          >
+            <span className="hud">
+              {"// "}
+              {n.more}
+            </span>
+            <NavArrowDown className={cn("size-4 text-fg-3 transition-transform", moreOpen && "rotate-180")} aria-hidden="true" />
+          </button>
+          {moreOpen && (
+            <div id="nav-more" className="flex flex-col gap-0.5">
+              {more.map(link)}
+            </div>
+          )}
+        </div>
       </nav>
       <UserFooter />
     </div>
@@ -131,15 +139,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link href="/dashboard" aria-label="Dashboard">
           <Logo />
         </Link>
-        <button onClick={() => setDrawer(true)} aria-label="Open menu" aria-expanded={drawer} className="grid size-10 place-items-center rounded-md text-fg-2 hover:bg-surface-3">
+        <button onClick={() => setDrawer(true)} aria-label={t.app.nav.openMenu} aria-expanded={drawer} className="grid size-11 place-items-center rounded-md text-fg-2 hover:bg-surface-3">
           <Menu className="size-5" aria-hidden="true" />
         </button>
       </header>
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button className="absolute inset-0 animate-fade-in bg-black/70" aria-label="Close menu" onClick={() => setDrawer(false)} />
+          <button className="absolute inset-0 animate-fade-in bg-black/70" aria-label={t.app.nav.closeMenu} onClick={() => setDrawer(false)} />
           <div className="absolute inset-y-0 left-0 w-[min(86vw,300px)] animate-pop-in border-r border-line bg-surface">
-            <button onClick={() => setDrawer(false)} aria-label="Close menu" className="absolute right-3 top-3 z-10 grid size-10 place-items-center rounded-md text-fg-2 hover:bg-surface-3">
+            <button onClick={() => setDrawer(false)} aria-label={t.app.nav.closeMenu} className="absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-md text-fg-2 hover:bg-surface-3">
               <Xmark className="size-5" aria-hidden="true" />
             </button>
             {sidebar}

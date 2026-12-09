@@ -18,7 +18,7 @@ export default async function DocsIndex() {
   return (
     <article className="flex flex-col gap-12">
       <header className="flex max-w-3xl flex-col gap-4 border-b border-line pb-8">
-        <h1 className="font-display text-[36px] font-bold leading-[1.08] tracking-display sm:text-h-lg">{ui.title}</h1>
+        <h1 className="font-display text-[44px] font-black uppercase leading-[0.9] sm:text-[64px]">{ui.title}</h1>
         <p className="text-sub text-fg-2">{ui.subtitle}</p>
       </header>
       {groups.map((g) => (

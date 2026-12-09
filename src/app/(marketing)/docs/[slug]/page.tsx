@@ -30,7 +30,7 @@ export default async function DocPage({ params }: { params: Promise<{ slug: stri
     <article className="flex max-w-3xl flex-col gap-8">
       <header className="flex flex-col gap-3 border-b border-line pb-8">
         <p className="text-caption font-medium uppercase tracking-[0.3px] text-signal">{page.group}</p>
-        <h1 className="font-display text-[32px] font-bold leading-[1.1] tracking-display sm:text-h">{page.title}</h1>
+        <h1 className="font-display text-[36px] font-black uppercase leading-[0.92] sm:text-[48px]">{page.title}</h1>
         <p className="text-sub text-fg-2">{page.summary}</p>
       </header>
 

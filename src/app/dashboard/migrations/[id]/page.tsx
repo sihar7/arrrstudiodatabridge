@@ -6,9 +6,10 @@ import { useEffect, useState } from "react";
 import { CheckCircle, InfoCircle, NavArrowLeft, Pause, Play, RefreshDouble, Trash, Xmark } from "iconoir-react";
 import { ACTIVE, MigrationStatusPill, Route } from "@/components/app/migration";
 import { useWorkspace } from "@/components/app/workspace";
-import { Button, Card, ErrorBox, PageHeader, PanelHeader, Skeleton, Tag, cn } from "@/components/ui";
+import { Button, Card, ErrorBox, PanelHeader, Skeleton, Tag, cn } from "@/components/ui";
+import { AppHeader, Hud } from "@/components/app/hud";
 import { ProgressBar, useConfirm, useToast } from "@/components/ui/feedback";
-import { useF, useI18n } from "@/i18n/client";
+import { fmt as fill, useF, useI18n } from "@/i18n/client";
 import { api, apiWithMeta, errorMessage } from "@/lib/api";
 import type { Migration, MigrationItem, MigrationLog } from "@/lib/types";
 
@@ -106,7 +107,7 @@ export default function MigrationDetailPage() {
   if (loadError && !data) {
     return (
       <>
-        <BackLink label={m.back} />
+        <BackLink label={t.run.back} />
         <ErrorBox message={errorMessage(loadError, t.errors)} onRetry={() => setTick((n) => n + 1)} retry={t.common.retry} />
       </>
     );
@@ -114,7 +115,7 @@ export default function MigrationDetailPage() {
   if (!data) {
     return (
       <>
-        <BackLink label={m.back} />
+        <BackLink label={t.run.back} />
         <Skeleton className="h-24" />
         <Skeleton className="h-48" />
       </>
@@ -126,51 +127,92 @@ export default function MigrationDetailPage() {
   const dryDone = data.dryRun && finished && !!data.lastDryRunAt;
   const fmt = (d: string | null) => (d ? new Date(d).toLocaleString(locale === "id" ? "id-ID" : "en-US", { dateStyle: "medium", timeStyle: "short" }) : "—");
 
+  const r = t.run;
+  const failedRun = data.status === "failed";
+  // Langkah berikutnya: satu kalimat + SATU tombol utama sesuai status
+  let nextText: string = r.draftNext;
+  let nextCta: React.ReactNode = null;
+  let nextTone: "info" | "ok" | "warn" | "err" = "info";
+  if (data.status === "paused") {
+    nextText = r.paused;
+    nextCta = (
+      <Button variant="primary" className="h-11" icon={<Play className="size-4" aria-hidden="true" />} loading={busy === "resume"} onClick={() => act("resume")}>
+        {m.resume}
+      </Button>
+    );
+  } else if (active) {
+    nextText = data.dryRun ? r.testRunning : r.moving;
+  } else if (failedRun) {
+    nextText = r.failed;
+    nextTone = "err";
+    nextCta = (
+      <Button variant="primary" className="h-11" loading={busy === "dry-run"} onClick={() => act("dry-run")}>
+        {r.retest}
+      </Button>
+    );
+  } else if (dryDone) {
+    nextText = fill(r.testDone, { ok: p.success, skip: p.skipped + p.conflicts, fail: p.failed }) + (p.failed ? ` ${r.testFailedNote}` : "");
+    nextTone = "ok";
+    nextCta = (
+      <Button variant="primary" className="h-11" loading={busy === "start"} onClick={start}>
+        {r.start}
+      </Button>
+    );
+  } else if (finished && !data.dryRun) {
+    if (data.status === "cancelled") nextText = r.cancelled;
+    else if (p.failed) {
+      nextText = fill(r.movedIssues, { ok: p.success, fail: p.failed });
+      nextTone = "warn";
+      nextCta = (
+        <Button variant="primary" className="h-11" icon={<RefreshDouble className="size-4" aria-hidden="true" />} loading={busy === "retry-failed"} onClick={() => act("retry-failed")}>
+          {r.retry}
+        </Button>
+      );
+    } else {
+      nextText = fill(r.moved, { ok: p.success });
+      nextTone = "ok";
+    }
+  } else {
+    nextCta = (
+      <Button variant="primary" className="h-11" loading={busy === "dry-run"} onClick={() => act("dry-run")}>
+        {r.runTest}
+      </Button>
+    );
+  }
+  if (!manage) nextCta = null;
+
   return (
     <>
-      <BackLink label={m.back} />
-      <PageHeader
+      <BackLink label={r.back} />
+      <AppHeader
+        kicker={data.projectName}
         title={data.name}
-        subtitle={data.projectName}
         actions={
           manage && (
             <div className="flex flex-wrap gap-2">
               {(data.status === "running" || data.status === "queued") && (
                 <>
-                  <Button variant="secondary" icon={<Pause className="size-4" aria-hidden="true" />} loading={busy === "pause"} onClick={() => act("pause")}>
+                  <Button variant="secondary" className="h-11 lg:h-10" icon={<Pause className="size-4" aria-hidden="true" />} loading={busy === "pause"} onClick={() => act("pause")}>
                     {m.pause}
                   </Button>
-                  <Button variant="plain" className="hover:text-danger" icon={<Xmark className="size-4" aria-hidden="true" />} onClick={cancel}>
+                  <Button variant="plain" className="h-11 hover:text-danger lg:h-10" icon={<Xmark className="size-4" aria-hidden="true" />} onClick={cancel}>
                     {m.cancel}
                   </Button>
                 </>
               )}
               {data.status === "paused" && (
-                <>
-                  <Button variant="primary" icon={<Play className="size-4" aria-hidden="true" />} loading={busy === "resume"} onClick={() => act("resume")}>
-                    {m.resume}
-                  </Button>
-                  <Button variant="plain" className="hover:text-danger" icon={<Xmark className="size-4" aria-hidden="true" />} onClick={cancel}>
-                    {m.cancel}
-                  </Button>
-                </>
+                <Button variant="plain" className="h-11 hover:text-danger lg:h-10" icon={<Xmark className="size-4" aria-hidden="true" />} onClick={cancel}>
+                  {m.cancel}
+                </Button>
               )}
               {(data.status === "draft" || finished) && (
                 <>
-                  <Button variant={dryDone ? "secondary" : "primary"} loading={busy === "dry-run"} onClick={() => act("dry-run")}>
-                    {m.runDry}
-                  </Button>
-                  {dryDone && (
-                    <Button variant="primary" loading={busy === "start"} onClick={start}>
-                      {m.start}
+                  {(dryDone || (finished && !data.dryRun)) && (
+                    <Button variant="secondary" className="h-11 lg:h-10" loading={busy === "dry-run"} onClick={() => act("dry-run")}>
+                      {r.retest}
                     </Button>
                   )}
-                  {!data.dryRun && p.failed > 0 && (
-                    <Button variant="secondary" icon={<RefreshDouble className="size-4" aria-hidden="true" />} loading={busy === "retry-failed"} onClick={() => act("retry-failed")}>
-                      {m.retry}
-                    </Button>
-                  )}
-                  <Button variant="plain" className="hover:text-danger" icon={<Trash className="size-4" aria-hidden="true" />} onClick={remove} aria-label={m.delete} />
+                  <Button variant="plain" className="h-11 hover:text-danger lg:h-10" icon={<Trash className="size-4" aria-hidden="true" />} onClick={remove} aria-label={m.delete} />
                 </>
               )}
             </div>
@@ -178,21 +220,24 @@ export default function MigrationDetailPage() {
         }
       />
 
-      <Card className="flex flex-col gap-5 p-5">
+      <Card highlighted={nextTone === "ok"} className="flex flex-col gap-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
+          <Hud>{r.next}</Hud>
           <MigrationStatusPill status={data.status} dryRun={data.dryRun} />
+        </div>
+        <p className={cn("flex items-start gap-2 text-body", nextTone === "err" ? "text-danger" : nextTone === "warn" ? "text-warn" : "text-fg")}>
+          {nextTone === "ok" ? <CheckCircle className="mt-1 size-4 shrink-0 text-signal" aria-hidden="true" /> : <InfoCircle className="mt-1 size-4 shrink-0 text-fg-3" aria-hidden="true" />}
+          {nextText}
+        </p>
+        {failedRun && data.lastError && <p className="font-mono text-caption tracking-normal text-fg-3 [overflow-wrap:anywhere]">{data.lastError}</p>}
+        {nextCta && <div>{nextCta}</div>}
+        <div className="flex flex-col gap-2 border-t border-line pt-4">
+          <Route source={data.source} destination={data.destination} />
           <span className="font-mono text-caption tracking-normal text-fg-3">
             {m.started}: {fmt(data.startedAt)} · {m.finished}: {fmt(data.finishedAt)}
           </span>
         </div>
-        <Route source={data.source} destination={data.destination} />
       </Card>
-
-      {data.status === "draft" && (
-        <Callout icon={<InfoCircle className="size-4 text-link" />} text={m.dryFirst} />
-      )}
-      {dryDone && data.status !== "failed" && <Callout icon={<CheckCircle className="size-4 text-signal" />} text={m.dryDone} tone="ok" />}
-      {data.lastError && <Callout icon={<Xmark className="size-4 text-danger" />} text={data.lastError} tone="err" />}
 
       <Card>
         <PanelHeader
@@ -202,7 +247,7 @@ export default function MigrationDetailPage() {
             </span>
           }
         >
-          {data.dryRun ? m.dry : m.real}
+          {data.dryRun ? t.run.test : m.real}
           {data.currentOperation && <span className="ml-2 normal-case text-fg-3">· {m.operation[data.currentOperation] ?? data.currentOperation}</span>}
         </PanelHeader>
         <div className="flex flex-col gap-5 p-5">
@@ -274,7 +319,7 @@ function ItemsTable({ id, refreshKey }: { id: string; refreshKey: string | numbe
 
   return (
     <Card className="min-w-0">
-      <PanelHeader>{m.items}</PanelHeader>
+      <PanelHeader>{t.run.items}</PanelHeader>
       <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-line px-3 py-2">
         {ITEM_FILTERS.map((k) => (
           <button
@@ -285,7 +330,7 @@ function ItemsTable({ id, refreshKey }: { id: string; refreshKey: string | numbe
               setFilter(k);
               setOffset(0);
             }}
-            className={cn("h-8 shrink-0 rounded-xs px-3 text-caption font-medium", filter === k ? "bg-surface-3 text-fg" : "text-fg-2 hover:text-fg")}
+            className={cn("h-11 shrink-0 rounded-xs px-3 text-caption font-medium lg:h-8", filter === k ? "bg-surface-3 text-fg" : "text-fg-2 hover:text-fg")}
           >
             {k ? m.itemStatus[k] : m.filterAll}
           </button>
@@ -350,17 +395,6 @@ function ItemsTable({ id, refreshKey }: { id: string; refreshKey: string | numbe
         </div>
       )}
     </Card>
-  );
-}
-
-function Callout({ icon, text, tone = "info" }: { icon: React.ReactNode; text: string; tone?: "info" | "ok" | "err" }) {
-  return (
-    <p className={cn("flex items-start gap-2 rounded-md border px-4 py-3 text-body-sm", tone === "ok" ? "border-moss bg-fern text-fg" : tone === "err" ? "border-danger-edge bg-danger-bg text-danger" : "border-line bg-surface text-fg-2")}>
-      <span className="mt-0.5 shrink-0" aria-hidden="true">
-        {icon}
-      </span>
-      {text}
-    </p>
   );
 }
 

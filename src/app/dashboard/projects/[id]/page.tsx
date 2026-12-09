@@ -6,8 +6,9 @@ import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Database, EditPencil, InfoCircle, NavArrowLeft, Plus, Trash } from "iconoir-react";
 import { useApi, useWorkspace } from "@/components/app/workspace";
-import { Button, Card, EmptyState, ErrorBox, PageHeader, PanelHeader, Skeleton, StatusDot, Tag } from "@/components/ui";
+import { Button, Card, ErrorBox, PanelHeader, Skeleton, StatusDot, Tag } from "@/components/ui";
 import { useConfirm, useToast } from "@/components/ui/feedback";
+import { AppHeader, Empty } from "@/components/app/hud";
 import { useI18n } from "@/i18n/client";
 import { api, errorMessage } from "@/lib/api";
 import type { DatastoreConfig, Project } from "@/lib/types";
@@ -104,7 +105,7 @@ export default function ProjectDetailPage() {
     <>
       <BackLink label={p.title} />
       {project.data ? (
-        <PageHeader
+        <AppHeader
           title={project.data.name}
           subtitle={project.data.description ?? undefined}
           actions={
@@ -137,7 +138,7 @@ export default function ProjectDetailPage() {
           </div>
         ) : !configs.data?.length ? (
           <div className="p-4">
-            <EmptyState icon={<Database />} title={d.emptyTitle} body={d.emptyBody} action={addBtn} />
+            <Empty icon={<Database />} text={d.emptyBody} action={addBtn} />
           </div>
         ) : (
           <>
