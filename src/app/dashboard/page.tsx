@@ -47,7 +47,7 @@ export default function OverviewPage() {
 
   const list = migs.data;
   const moved = list.some((m) => !m.dryRun && m.status !== "draft");
-  const done = [stats.data.activeConnections > 0, list.length > 0 || stats.data.datastores >= 2, list.some((m) => !!m.lastDryRunAt), moved];
+  const done = [stats.data.activeConnections > 0, list.length > 0 || stats.data.datastores >= 2, moved];
   const setup = !moved;
   const date = (d: string) => new Date(d).toLocaleDateString(locale === "id" ? "id-ID" : "en-US", { dateStyle: "medium" });
 
@@ -76,21 +76,19 @@ function FirstMove({ done, list }: { done: boolean[]; list: Migration[] }) {
   // Tombol satu-satunya: tujuan bergantung langkah aktif
   const latest = list[0];
   const running = latest && ACTIVE.includes(latest.status);
-  const tested = list.find((m) => m.lastDryRunAt);
   let href = "/dashboard/start";
   let label = o.cta[cur]!;
   if (running) {
     href = `/dashboard/migrations/${latest.id}`;
     label = o.ctaWatch;
   } else if (cur === 2 && latest) href = `/dashboard/migrations/${latest.id}`;
-  else if (cur === 3 && tested) href = `/dashboard/migrations/${tested.id}`;
   const allowed = cur === 0 ? can("connections.manage") : can("migrations.run");
 
   return (
     <Card highlighted className="flex flex-col">
       <div className="flex flex-col gap-2 px-5 pt-6 sm:px-7 sm:pt-7">
         <Hud>
-          {t.flow.step} {cur + 1} / 4
+          {t.flow.step} {cur + 1} / {done.length}
         </Hud>
         <h2 className="text-[28px] font-bold uppercase leading-none tracking-[0.02em] sm:text-[34px]">{o.firstTitle}</h2>
         <p className="text-body-sm text-fg-2">{o.firstBody}</p>

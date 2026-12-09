@@ -93,9 +93,19 @@ export default function StartPage() {
         }));
       const s = await ensure(src);
       const d = await ensure(dst);
-      // 3. Draf pindahan (dipakai ulang bila uji coba sebelumnya gagal dengan pilihan yang sama)
+      // 3. Satu pasangan = satu pindahan: pakai ulang pindahan pasangan ini yang belum pernah benar-benar jalan
+      //    (draf / hasil uji coba / gagal sebelum mulai) supaya riwayat & proyek tidak dobel.
       const key = `${s.id}|${d.id}`;
       let id = draft?.key === key ? draft.id : null;
+      if (!id) {
+        const prev = (await api<Migration[]>("/migrations")).find(
+          (m) => m.source.id === s.id && m.destination.id === d.id && (m.status === "draft" || m.dryRun) && !["queued", "running", "cancelling"].includes(m.status),
+        );
+        if (prev) {
+          id = prev.id;
+          setDraft({ key, id });
+        }
+      }
       if (!id) {
         const name =
           s.universeId === d.universeId ? `${s.datastoreName} → ${d.datastoreName}` : `${gameName(s, w.gameN)} → ${gameName(d, w.gameN)}`;
@@ -106,8 +116,8 @@ export default function StartPage() {
         id = m.id;
         setDraft({ key, id });
       }
-      // 4. Uji coba (tidak menulis apa pun) → halaman detail untuk melihat hasil & mulai
-      await api(`/migrations/${id}/dry-run`, { method: "POST" });
+      // 4. Sekali jalan: langsung pindahkan (strategi aman: yang sudah ada dilewati, tiap salinan dicek ulang)
+      await api(`/migrations/${id}/start`, { method: "POST", body: {} });
       router.push(`/dashboard/migrations/${id}`);
     } catch (e) {
       if (e instanceof ApiError && e.code === "MIGRATION_INVALID" && e.details) setIssues(e.details as unknown as Validation);

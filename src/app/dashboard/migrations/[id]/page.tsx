@@ -129,6 +129,17 @@ export default function MigrationDetailPage() {
 
   const r = t.run;
   const failedRun = data.status === "failed";
+  // Sekali jalan untuk strategi aman; overwrite/rename_key wajib uji coba dulu (aturan API)
+  const risky = data.conflictStrategy === "overwrite" || data.conflictStrategy === "rename_key";
+  const go = risky && !dryDone ? (
+    <Button variant="primary" className="h-11" loading={busy === "dry-run"} onClick={() => act("dry-run")}>
+      {r.runTest}
+    </Button>
+  ) : (
+    <Button variant="primary" className="h-11" loading={busy === "start"} onClick={start}>
+      {r.moveNow}
+    </Button>
+  );
   // Langkah berikutnya: satu kalimat + SATU tombol utama sesuai status
   let nextText: string = r.draftNext;
   let nextCta: React.ReactNode = null;
@@ -145,9 +156,11 @@ export default function MigrationDetailPage() {
   } else if (failedRun) {
     nextText = r.failed;
     nextTone = "err";
-    nextCta = (
-      <Button variant="primary" className="h-11" loading={busy === "dry-run"} onClick={() => act("dry-run")}>
-        {r.retest}
+    nextCta = risky ? (
+      go
+    ) : (
+      <Button variant="primary" className="h-11" loading={busy === "start"} onClick={start}>
+        {r.tryAgain}
       </Button>
     );
   } else if (dryDone) {
@@ -173,11 +186,8 @@ export default function MigrationDetailPage() {
       nextTone = "ok";
     }
   } else {
-    nextCta = (
-      <Button variant="primary" className="h-11" loading={busy === "dry-run"} onClick={() => act("dry-run")}>
-        {r.runTest}
-      </Button>
-    );
+    if (risky) nextText = r.draftRisky;
+    nextCta = go;
   }
   if (!manage) nextCta = null;
 
@@ -207,7 +217,7 @@ export default function MigrationDetailPage() {
               )}
               {(data.status === "draft" || finished) && (
                 <>
-                  {(dryDone || (finished && !data.dryRun)) && (
+                  {risky && (dryDone || (finished && !data.dryRun)) && (
                     <Button variant="secondary" className="h-11 lg:h-10" loading={busy === "dry-run"} onClick={() => act("dry-run")}>
                       {r.retest}
                     </Button>

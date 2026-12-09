@@ -1,312 +1,301 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Check, Search } from "iconoir-react";
-import { Button, Dialog, Field, Input, Select, Spinner, cn } from "@/components/ui";
+import { ArrowRight, Check } from "iconoir-react";
+import { Button, Dialog, Field, Select, cn } from "@/components/ui";
 import { ProgressBar, useToast } from "@/components/ui/feedback";
-import { useI18n } from "@/i18n/client";
-import { api, apiWithMeta, errorMessage, fieldErrors } from "@/lib/api";
-import type { Connection, DatastoreConfig } from "@/lib/types";
+import { fmt, useI18n } from "@/i18n/client";
+import { api, errorMessage } from "@/lib/api";
+import type { Connection, DatastoreConfig, Migration } from "@/lib/types";
+import { GameStep, canOpen, emptyGame, gameName, type GameSel } from "./GameStep";
+import { Problem } from "./hud";
+import { useWorkspace } from "./workspace";
 
-type Universes = { universes: { id: string; name: string | null }[]; allUniverses: boolean };
-type Store = { id: string; createTime: string | null };
+// Tambah pasangan data: isi SUMBER dulu (game + nama data), lalu dialog langsung menanyakan TUJUAN-nya
+// (nama data otomatis disamakan). Disimpan sebagai SATU pasangan = satu pindahan (dipakai ulang bila sudah ada),
+// lalu bisa langsung dipindahkan sekali klik.
 
-/** Tambah konfigurasi DataStore: koneksi → universe (pilih / Place ID → Universe ID) → DataStore (telusuri) → scope. */
-export default function DatastoreDialog({ projectId, onClose, onSaved }: { projectId: string; onClose: () => void; onSaved: (c: DatastoreConfig) => void }) {
+type Phase = "from" | "to" | "done";
+
+export default function DatastoreDialog({
+  projectId,
+  existing,
+  onClose,
+  onSaved,
+}: {
+  projectId: string;
+  existing: DatastoreConfig[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const { t } = useI18n();
-  const toast = useToast();
   const d = t.datastores;
+  const w = t.flow;
+  const toast = useToast();
+  const router = useRouter();
+  const { can } = useWorkspace();
 
-  const [connections, setConnections] = useState<Connection[] | null>(null);
-  const [connectionId, setConnectionId] = useState("");
-  const [universes, setUniverses] = useState<Universes | null>(null);
-  const [universeId, setUniverseId] = useState("");
-  const [placeId, setPlaceId] = useState("");
-  const [resolving, setResolving] = useState(false);
-  const [datastoreName, setDatastoreName] = useState("");
-  const [datastoreType, setDatastoreType] = useState<DatastoreConfig["datastoreType"]>("standard");
-  const [stores, setStores] = useState<{ items: Store[]; next: string | null; loading: boolean; error: string | null } | null>(null);
+  const [conns, setConns] = useState<Connection[] | null>(null);
+  const [connId, setConnId] = useState("");
+  const [phase, setPhase] = useState<Phase>("from");
+  const [src, setSrc] = useState<GameSel>(emptyGame);
+  const [dst, setDst] = useState<GameSel>(emptyGame);
+  const [rechecking, setRechecking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [fields, setFields] = useState<Record<string, string>>({});
+  const [error, setError] = useState<unknown>(null);
+  const [saved, setSaved] = useState<{ from: DatastoreConfig; to: DatastoreConfig; migrationId: string | null } | null>(null);
+  const [moving, setMoving] = useState(false);
 
   useEffect(() => {
-    api<Connection[]>("/connections", { silent: true })
-      .then((list) => {
-        setConnections(list);
-        const first = list.find((c) => c.status === "active");
-        if (first) setConnectionId(first.id);
-      })
-      .catch((e) => setError(errorMessage(e, t.errors)));
-  }, [t.errors]);
-
-  useEffect(() => {
-    setUniverses(null);
-    setStores(null);
-    if (!connectionId) return;
     let alive = true;
-    api<Universes>(`/connections/${connectionId}/universes`, { silent: true })
-      .then((u) => {
-        if (!alive) return;
-        setUniverses(u);
-        if (u.universes.length === 1) setUniverseId(u.universes[0]!.id);
-      })
-      .catch(() => alive && setUniverses({ universes: [], allUniverses: true }));
+    api<Connection[]>("/connections", { silent: true })
+      .then((list) => alive && setConns(list))
+      .catch((e) => alive && setError(e));
     return () => {
       alive = false;
     };
-  }, [connectionId]);
+  }, []);
 
-  async function resolvePlace() {
-    if (!/^\d+$/.test(placeId)) return setFields((f) => ({ ...f, placeId: t.errors.VALIDATION_ERROR }));
-    setResolving(true);
+  const active = (conns ?? []).filter((c) => c.status === "active");
+  const conn = active.find((c) => c.id === connId) ?? active[0] ?? null;
+
+  async function recheck() {
+    if (!conn) return;
+    setRechecking(true);
     try {
-      const r = await api<{ universeId: string }>(`/roblox/places/${placeId}/universe`);
-      setUniverseId(r.universeId);
-      setStores(null);
-      toast.info(d.resolved, `${placeId} → ${r.universeId}`);
+      const fresh = await api<Connection>(`/connections/${conn.id}/test`, { method: "POST" });
+      setConns((l) => l?.map((c) => (c.id === fresh.id ? fresh : c)) ?? null);
     } catch (e) {
       toast.error(errorMessage(e, t.errors));
     } finally {
-      setResolving(false);
+      setRechecking(false);
     }
   }
 
-  async function browse(next?: string) {
-    if (!connectionId || !/^\d+$/.test(universeId)) return;
-    setStores((s) => ({ items: next ? (s?.items ?? []) : [], next: null, loading: true, error: null }));
-    try {
-      const q = new URLSearchParams();
-      if (next) q.set("pageToken", next);
-      if (datastoreName && !next) q.set("prefix", datastoreName);
-      const r = await apiWithMeta<Store[], { nextPageToken: string | null }>(`/connections/${connectionId}/universes/${universeId}/datastores?${q}`);
-      setStores((s) => ({ items: [...(next ? (s?.items ?? []) : []), ...r.data], next: r.meta.nextPageToken, loading: false, error: null }));
-    } catch (e) {
-      setStores((s) => ({ items: s?.items ?? [], next: null, loading: false, error: errorMessage(e, t.errors) }));
-    }
-  }
+  const gameOk = (g: GameSel) => !!conn && !!g.universeId && !!g.datastore && canOpen(conn, g.universeId);
+  const sameStore = !!dst.universeId && src.universeId === dst.universeId && src.datastore === dst.datastore && src.scope === dst.scope;
 
-  async function submit(form: FormData) {
+  async function save() {
+    if (!conn) return;
     setBusy(true);
     setError(null);
-    setFields({});
     try {
-      const saved = await api<DatastoreConfig>(`/projects/${projectId}/datastores`, {
-        method: "POST",
-        body: {
-          label: form.get("label"),
-          connectionId,
-          universeId,
-          placeId: placeId || null,
-          datastoreName,
-          scope: String(form.get("scope") || "global"),
-          datastoreType,
-        },
-      });
-      const conn = connections?.find((c) => c.id === connectionId);
-      onSaved({ ...saved, connection: { id: connectionId, name: conn?.name ?? "", status: conn?.status ?? "active" } });
-      toast.success(d.addTitle, `${saved.datastoreName} · ${saved.scope}`);
-      onClose();
+      // Pakai ulang data yang sudah ada di proyek (unik per key+game+nama+scope) agar tidak dobel
+      const ensure = async (g: GameSel, prefix: string) => {
+        const hit = existing.find((c) => c.connection.id === conn.id && c.universeId === g.universeId && c.datastoreName === g.datastore && c.scope === g.scope);
+        if (hit) return hit;
+        const label = `${prefix} — ${g.universeName ? `${g.universeName} · ` : ""}${g.datastore}`.slice(0, 80);
+        const c = await api<DatastoreConfig>(`/projects/${projectId}/datastores`, {
+          method: "POST",
+          body: { label, connectionId: conn.id, universeId: g.universeId, placeId: g.placeId, datastoreName: g.datastore, scope: g.scope, datastoreType: g.type },
+        });
+        return { ...c, connection: { id: conn.id, name: conn.name, status: conn.status } };
+      };
+      const from = await ensure(src, d.srcLabel);
+      const to = await ensure(dst, d.dstLabel);
+      // Pasangan = pindahan: pakai ulang yang sudah ada untuk pasangan ini, jangan bikin dobel
+      let migrationId: string | null = null;
+      if (can("migrations.run")) {
+        const prev = (await api<Migration[]>("/migrations")).find((m) => m.source.id === from.id && m.destination.id === to.id);
+        migrationId =
+          prev?.id ??
+          (
+            await api<Migration>("/migrations", {
+              method: "POST",
+              body: {
+                name: (from.universeId === to.universeId ? `${from.datastoreName} → ${to.datastoreName}` : `${gameName(src, w.gameN)} → ${gameName(dst, w.gameN)}`).slice(0, 80),
+                projectId,
+                sourceConfigId: from.id,
+                destinationConfigId: to.id,
+                mode: "full",
+                conflictStrategy: "skip_existing",
+                verify: true,
+              },
+            })
+          ).id;
+      }
+      onSaved();
+      setSaved({ from, to, migrationId });
+      setPhase("done");
     } catch (e) {
-      setError(errorMessage(e, t.errors));
-      setFields(fieldErrors(e));
+      setError(e);
+    } finally {
       setBusy(false);
     }
   }
 
-  const noConnections = connections !== null && !connections.length;
+  // Sekali jalan: mulai pindahan pasangan ini lalu buka halamannya untuk melihat progres
+  async function moveNow(migrationId: string) {
+    setMoving(true);
+    setError(null);
+    try {
+      await api(`/migrations/${migrationId}/start`, { method: "POST", body: {} });
+      router.push(`/dashboard/migrations/${migrationId}`);
+    } catch (e) {
+      setError(e);
+      setMoving(false);
+    }
+  }
+
+  const srcName = src.datastore;
+  const footer =
+    phase === "from" ? (
+      <>
+        <Button variant="ghost" onClick={onClose}>
+          {t.common.cancel}
+        </Button>
+        <Button variant="primary" onClick={() => setPhase("to")} disabled={!gameOk(src)} icon={<ArrowRight className="size-4" aria-hidden="true" />}>
+          {d.pairNext}
+        </Button>
+      </>
+    ) : phase === "to" ? (
+      <>
+        <Button variant="ghost" onClick={() => setPhase("from")}>
+          {t.common.back}
+        </Button>
+        <Button variant="primary" onClick={save} loading={busy} disabled={!gameOk(dst) || sameStore}>
+          {d.pairSave}
+        </Button>
+      </>
+    ) : (
+      <>
+        <Button variant="ghost" onClick={onClose}>
+          {d.pairLater}
+        </Button>
+        {saved?.migrationId && (
+          <Button variant="primary" loading={moving} icon={<ArrowRight className="size-4" aria-hidden="true" />} onClick={() => moveNow(saved.migrationId!)}>
+            {d.pairMove}
+          </Button>
+        )}
+      </>
+    );
 
   return (
-    <Dialog
-      open
-      onClose={onClose}
-      size="lg"
-      title={d.addTitle}
-      description={d.subtitle}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t.common.cancel}
-          </Button>
-          <Button variant="primary" type="submit" form="ds-form" loading={busy} disabled={!connectionId || !universeId || !datastoreName}>
-            {busy ? t.common.creating : d.add}
-          </Button>
-        </>
-      }
-    >
-      {connections === null ? (
+    <Dialog open onClose={onClose} size="lg" title={d.addTitle} description={d.pairLead} footer={conns && conn ? footer : undefined}>
+      {conns === null && !error ? (
         <ProgressBar label={t.common.loading} />
-      ) : noConnections ? (
-        <p className="text-body-sm text-fg-2">
-          {d.noConnection}{" "}
-          <Link href="/dashboard/connections?new=1" className="text-link hover:underline">
-            {t.connections.add}
-          </Link>
-        </p>
+      ) : !conn ? (
+        error ? (
+          <Problem error={error} />
+        ) : (
+          <p className="text-body-sm text-fg-2">
+            {d.noConnection}{" "}
+            <Link href="/dashboard/start" className="text-link hover:underline">
+              {t.connections.add}
+            </Link>
+          </p>
+        )
       ) : (
-        <form
-          id="ds-form"
-          className="flex flex-col gap-5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit(new FormData(e.currentTarget));
-          }}
-        >
-          {error && (
-            <p role="alert" className="rounded-md border border-danger-edge bg-danger-bg px-3 py-2 text-body-sm text-danger">
-              {error}
-            </p>
-          )}
-          <Field label={d.label} error={fields.label}>
-            {(id, desc) => <Input id={id} name="label" required maxLength={80} placeholder={d.labelPlaceholder} autoFocus aria-describedby={desc} />}
-          </Field>
+        <div className="flex flex-col gap-6">
+          {/* Rel pasangan: Sumber → Tujuan. Sumber yang sudah terisi tampil ringkas dan bisa diklik untuk diubah. */}
+          <ol className="grid grid-cols-[1fr_auto_1fr] items-stretch border border-line bg-surface-2">
+            <PairCell
+              n="01"
+              label={d.pairFrom}
+              value={src.datastore && phase !== "from" ? `${gameName(src, w.gameN)} · ${src.datastore}` : null}
+              state={phase === "from" ? "now" : "done"}
+              onClick={phase === "to" ? () => setPhase("from") : undefined}
+            />
+            <li aria-hidden className="grid place-items-center border-x border-line px-2 text-fg-3">
+              <ArrowRight className="size-4" />
+            </li>
+            <PairCell
+              n="02"
+              label={d.pairTo}
+              value={phase === "done" && dst.datastore ? `${gameName(dst, w.gameN)} · ${dst.datastore}` : null}
+              state={phase === "from" ? "next" : phase === "to" ? "now" : "done"}
+            />
+          </ol>
 
-          <Field label={d.connection} error={fields.connectionId}>
-            {(id) => (
-              <Select id={id} value={connectionId} onChange={(e) => setConnectionId(e.target.value)} required>
-                <option value="" disabled>
-                  {d.chooseConnection}
-                </option>
-                {connections.map((c) => (
-                  <option key={c.id} value={c.id} disabled={c.status !== "active"}>
-                    {c.name} — {t.connections.status[c.status]}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-
-          {/* Universe: pilihan dari scope key, atau manual / dari Place ID */}
-          <fieldset className="flex flex-col gap-3 rounded-md border border-line p-4">
-            <legend className="px-1 text-body-sm font-medium">{t.connections.universes}</legend>
-            {universes === null && connectionId ? (
-              <ProgressBar size="sm" />
-            ) : universes?.universes.length ? (
-              <div className="flex flex-col gap-2">
-                <p className="text-caption text-fg-3">{d.pickUniverse}</p>
-                <div className="flex flex-wrap gap-2">
-                  {universes.universes.map((u) => (
-                    <button
-                      type="button"
-                      key={u.id}
-                      onClick={() => {
-                        setUniverseId(u.id);
-                        setStores(null);
-                      }}
-                      aria-pressed={universeId === u.id}
-                      className={cn(
-                        "flex items-center gap-2 rounded-md border px-3 py-2 text-left text-body-sm transition-colors",
-                        universeId === u.id ? "border-moss bg-fern" : "border-line bg-surface-2 hover:border-line-hover",
-                      )}
-                    >
-                      {universeId === u.id && <Check className="size-3.5 text-signal" aria-hidden="true" />}
-                      <span className="flex flex-col">
-                        {u.name && <span className="text-fg">{u.name}</span>}
-                        <span className="font-mono text-caption tracking-normal text-fg-2">{u.id}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={d.universe} hint={d.universeHint} error={fields.universeId}>
-                {(id, desc) => (
-                  <Input
-                    id={id}
-                    mono
-                    inputMode="numeric"
-                    required
-                    value={universeId}
-                    onChange={(e) => {
-                      setUniverseId(e.target.value.replace(/\D/g, ""));
-                      setStores(null);
-                    }}
-                    aria-describedby={desc}
-                    aria-invalid={!!fields.universeId}
-                  />
-                )}
-              </Field>
-              <Field label={d.placeId} optional={t.common.optional} hint={d.placeHint} error={fields.placeId}>
-                {(id, desc) => (
-                  <div className="flex gap-2">
-                    <Input id={id} mono inputMode="numeric" value={placeId} onChange={(e) => setPlaceId(e.target.value.replace(/\D/g, ""))} aria-describedby={desc} />
-                    <Button type="button" variant="secondary" onClick={resolvePlace} loading={resolving} disabled={!placeId}>
-                      {resolving ? d.resolving : d.resolve}
-                    </Button>
-                  </div>
-                )}
-              </Field>
-            </div>
-          </fieldset>
-
-          <div className="flex flex-col gap-2">
-            <Field label={d.datastore} hint={datastoreType === "ordered" ? d.orderedHint : undefined} error={fields.datastoreName}>
-              {(id, desc) => (
-                <div className="flex gap-2">
-                  <Input id={id} mono required maxLength={50} value={datastoreName} onChange={(e) => setDatastoreName(e.target.value)} aria-describedby={desc} />
-                  {/* Roblox tidak menyediakan daftar Ordered DataStore → telusuri hanya untuk Standard */}
-                  {datastoreType === "standard" && (
-                    <Button type="button" variant="secondary" icon={<Search className="size-4" aria-hidden="true" />} onClick={() => browse()} disabled={!universeId || !connectionId}>
-                      {d.browse}
-                    </Button>
-                  )}
-                </div>
-              )}
-            </Field>
-            {stores && datastoreType === "standard" && (
-              <div className="overflow-hidden rounded-md border border-line">
-                {stores.error ? (
-                  <p className="px-3 py-3 text-body-sm text-danger">{stores.error}</p>
-                ) : !stores.items.length && !stores.loading ? (
-                  <p className="px-3 py-3 text-body-sm text-fg-3">{d.noStores}</p>
-                ) : (
-                  <ul className="max-h-48 divide-y divide-line overflow-y-auto" aria-label={d.browse}>
-                    {stores.items.map((s) => (
-                      <li key={s.id}>
-                        <button
-                          type="button"
-                          onClick={() => setDatastoreName(s.id)}
-                          aria-pressed={datastoreName === s.id}
-                          className={cn("flex w-full items-center justify-between gap-3 px-3 py-2 text-left font-mono text-body-sm tracking-normal hover:bg-surface-2", datastoreName === s.id && "bg-fern")}
-                        >
-                          <span className="truncate">{s.id}</span>
-                          {datastoreName === s.id && <Check className="size-3.5 shrink-0 text-signal" aria-hidden="true" />}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {stores.loading && (
-                  <p className="flex items-center gap-2 border-t border-line px-3 py-2 text-caption text-fg-3">
-                    <Spinner className="size-3.5" /> {d.browsing}
-                  </p>
-                )}
-                {stores.next && !stores.loading && (
-                  <button type="button" onClick={() => browse(stores.next!)} className="w-full border-t border-line px-3 py-2 text-body-sm text-link hover:bg-surface-2">
-                    {t.common.loadMore}
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={d.scope} hint={d.scopeHint} error={fields.scope}>
-              {(id, desc) => <Input id={id} name="scope" mono defaultValue="global" maxLength={50} aria-describedby={desc} />}
-            </Field>
-            <Field label={d.type}>
+          {phase !== "done" && active.length > 1 && (
+            <Field label={d.connection}>
               {(id) => (
-                <Select id={id} value={datastoreType} onChange={(e) => setDatastoreType(e.target.value as DatastoreConfig["datastoreType"])}>
-                  <option value="standard">{d.standard}</option>
-                  <option value="ordered">{d.ordered}</option>
+                <Select
+                  id={id}
+                  value={conn.id}
+                  onChange={(e) => {
+                    setConnId(e.target.value);
+                    setSrc(emptyGame);
+                    setDst(emptyGame);
+                    setPhase("from");
+                  }}
+                >
+                  {active.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
                 </Select>
               )}
             </Field>
-          </div>
-        </form>
+          )}
+
+          {phase === "from" && (
+            <section className="flex flex-col gap-4">
+              <h3 className="font-display text-[22px] font-bold uppercase leading-none">{d.pairFromTitle}</h3>
+              <GameStep conn={conn} value={src} onChange={setSrc} onRecheck={recheck} rechecking={rechecking} />
+            </section>
+          )}
+
+          {phase === "to" && (
+            <section className="flex flex-col gap-4">
+              <h3 className="font-display text-[22px] font-bold uppercase leading-none">{fmt(d.pairToTitle, { name: srcName })}</h3>
+              {/* Kunci beda per sumber → komponen dibuat ulang bila sumber diganti (saran nama ikut baru) */}
+              <GameStep key={`${src.universeId}|${src.datastore}`} conn={conn} value={dst} onChange={setDst} suggestName={src.datastore} isNew onRecheck={recheck} rechecking={rechecking} />
+              {sameStore && <Problem tone="warn" code="SAME_DATASTORE" />}
+              {error != null && <Problem error={error} />}
+            </section>
+          )}
+
+          {phase === "done" && error != null && <Problem error={error} />}
+          {phase === "done" && saved && (
+            <div className="flex items-start gap-3 border border-moss bg-fern px-4 py-4">
+              <Check className="mt-0.5 size-5 shrink-0 text-signal" aria-hidden="true" />
+              <p className="flex flex-col gap-1">
+                <span className="text-body-sm font-semibold text-fg">{d.pairSaved}</span>
+                <span className="text-body-sm text-fg-2">{fmt(d.pairSavedBody, { from: saved.from.datastoreName, to: saved.to.datastoreName })}</span>
+              </p>
+            </div>
+          )}
+        </div>
       )}
     </Dialog>
+  );
+}
+
+function PairCell({ n, label, value, state, onClick }: { n: string; label: string; value: string | null; state: "done" | "now" | "next"; onClick?: () => void }) {
+  const body = (
+    <>
+      <span
+        className={cn(
+          "grid size-7 shrink-0 place-items-center border font-mono text-caption tabular",
+          state === "done" && "border-moss bg-fern text-signal",
+          state === "now" && "border-signal bg-signal text-canvas",
+          state === "next" && "border-line text-fg-3",
+        )}
+        aria-hidden="true"
+      >
+        {state === "done" ? <Check className="size-3.5" strokeWidth={2.5} /> : n}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className={cn("hud", state === "now" && "text-signal")}>{label}</span>
+        {value && <span className="truncate font-mono text-caption tracking-normal text-fg">{value}</span>}
+      </span>
+    </>
+  );
+  const cls = cn("relative flex min-h-14 min-w-0 items-center gap-3 px-3 py-2 text-left", state === "now" && "bg-forest/40");
+  return (
+    <li className="relative min-w-0" aria-current={state === "now" ? "step" : undefined}>
+      {state === "now" && <span className="absolute inset-x-0 top-0 h-0.5 bg-signal" aria-hidden="true" />}
+      {onClick ? (
+        <button type="button" onClick={onClick} className={cn(cls, "w-full transition-colors hover:bg-surface-3")}>
+          {body}
+        </button>
+      ) : (
+        <div className={cls}>{body}</div>
+      )}
+    </li>
   );
 }

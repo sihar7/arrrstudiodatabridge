@@ -50,7 +50,7 @@ export type StepState = "done" | "now" | "next";
 /** Stepper bernomor. `layout="row"` = ringkas (wizard), `"grid"` = dengan deskripsi (beranda). */
 export function Stepper({ steps, states, layout = "row", labels }: { steps: { title: string; body?: string }[]; states: StepState[]; layout?: "row" | "grid"; labels: Record<StepState, string> }) {
   return (
-    <ol className={cn("grid gap-px overflow-hidden border border-line bg-line", layout === "grid" ? "sm:grid-cols-2 lg:grid-cols-4" : "grid-cols-4")}>
+    <ol className={cn("grid gap-px overflow-hidden border border-line bg-line", layout === "grid" ? (steps.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4") : steps.length === 3 ? "grid-cols-3" : "grid-cols-4")}>
       {steps.map((s, i) => {
         const st = states[i] ?? "next";
         return (

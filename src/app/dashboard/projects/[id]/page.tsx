@@ -4,14 +4,15 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Database, EditPencil, InfoCircle, NavArrowLeft, Plus, Trash } from "iconoir-react";
+import { ArrowRight, Database, EditPencil, NavArrowLeft, Plus, Trash } from "iconoir-react";
 import { useApi, useWorkspace } from "@/components/app/workspace";
-import { Button, Card, ErrorBox, PanelHeader, Skeleton, StatusDot, Tag } from "@/components/ui";
+import { Button, Card, ErrorBox, PanelHeader, Skeleton } from "@/components/ui";
 import { useConfirm, useToast } from "@/components/ui/feedback";
-import { AppHeader, Empty } from "@/components/app/hud";
-import { useI18n } from "@/i18n/client";
+import { AppHeader, Empty, Hud } from "@/components/app/hud";
+import { MigrationStatusPill } from "@/components/app/migration";
+import { fmt as fill, useI18n } from "@/i18n/client";
 import { api, errorMessage } from "@/lib/api";
-import type { DatastoreConfig, Project } from "@/lib/types";
+import type { DatastoreConfig, Migration, Project, Side } from "@/lib/types";
 
 const DatastoreDialog = dynamic(() => import("@/components/app/DatastoreDialog"), { ssr: false });
 const ProjectDialog = dynamic(() => import("@/components/app/ProjectDialog"), { ssr: false });
@@ -25,6 +26,11 @@ export default function ProjectDetailPage() {
   const confirm = useConfirm();
   const project = useApi<Project>(`/projects/${id}`);
   const configs = useApi<DatastoreConfig[]>(`/projects/${id}/datastores`);
+  const migs = useApi<Migration[]>("/migrations");
+  const reloadAll = () => {
+    configs.reload();
+    migs.reload();
+  };
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
   const p = t.projects;
@@ -32,12 +38,24 @@ export default function ProjectDetailPage() {
   const manageProject = can("projects.manage");
   const manageDs = can("datastores.manage");
 
-  // Universe yang dipakai >1 konfigurasi → tandai "experience sama" (PRD 3.2)
-  const sharedUniverses = useMemo(() => {
-    const count = new Map<string, number>();
-    configs.data?.forEach((c) => count.set(c.universeId, (count.get(c.universeId) ?? 0) + 1));
-    return new Set([...count].filter(([, n]) => n > 1).map(([u]) => u));
-  }, [configs.data]);
+  // Pasangan = pindahan proyek ini, dikelompokkan per (sumber, tujuan); yang terbaru mewakili pasangan
+  const { pairs, orphans } = useMemo(() => {
+    const map = new Map<string, { key: string; latest: Migration; runs: number }>();
+    for (const m of migs.data ?? []) {
+      if (m.projectId !== id) continue;
+      const key = `${m.source.id}|${m.destination.id}`;
+      const cur = map.get(key);
+      if (!cur) map.set(key, { key, latest: m, runs: 1 });
+      else {
+        cur.runs++;
+        if (new Date(m.createdAt) > new Date(cur.latest.createdAt)) cur.latest = m;
+      }
+    }
+    const used = new Set<string>();
+    for (const m of migs.data ?? []) if (m.projectId === id) used.add(m.source.id).add(m.destination.id);
+    const list = [...map.values()].sort((a, b) => +new Date(b.latest.createdAt) - +new Date(a.latest.createdAt));
+    return { pairs: list, orphans: (configs.data ?? []).filter((c) => !used.has(c.id)) };
+  }, [migs.data, configs.data, id]);
 
   async function deleteProject() {
     if (!project.data) return;
@@ -126,67 +144,38 @@ export default function ProjectDetailPage() {
       )}
 
       <Card>
-        <PanelHeader right={configs.data?.length ? addBtn && <span className="hidden sm:block">{addBtn}</span> : null}>{d.title}</PanelHeader>
-        {configs.loading ? (
+        <PanelHeader right={pairs.length ? addBtn && <span className="hidden sm:block">{addBtn}</span> : null}>{d.title}</PanelHeader>
+        {configs.loading || migs.loading ? (
           <div className="flex flex-col gap-2 p-4">
-            <Skeleton className="h-12" />
-            <Skeleton className="h-12" />
+            <Skeleton className="h-14" />
+            <Skeleton className="h-14" />
           </div>
-        ) : configs.error ? (
+        ) : configs.error || migs.error ? (
           <div className="p-4">
-            <ErrorBox message={errorMessage(configs.error, t.errors)} onRetry={configs.reload} retry={t.common.retry} />
+            <ErrorBox message={errorMessage(configs.error ?? migs.error, t.errors)} onRetry={reloadAll} retry={t.common.retry} />
           </div>
-        ) : !configs.data?.length ? (
+        ) : !pairs.length ? (
           <div className="p-4">
             <Empty icon={<Database />} text={d.emptyBody} action={addBtn} />
           </div>
         ) : (
           <>
-            <div className="hidden grid-cols-[1.3fr_1.2fr_1fr_0.7fr_1fr_40px] gap-4 border-b border-line px-4 py-2.5 text-caption font-medium uppercase tracking-[0.3px] text-fg-3 md:grid">
-              <span>{d.label}</span>
-              <span>{d.universe}</span>
-              <span>{d.datastore}</span>
-              <span>{d.scope}</span>
-              <span>{d.connection}</span>
-              <span className="sr-only">{t.common.delete}</span>
-            </div>
+            {/* Satu pasangan = satu baris: Sumber → Tujuan, status pindahan terakhir, satu tombol */}
             <ul className="divide-y divide-line">
-              {configs.data.map((c) => (
-                <li key={c.id} className="grid gap-x-4 gap-y-2 px-4 py-3.5 md:grid-cols-[1.3fr_1.2fr_1fr_0.7fr_1fr_40px] md:items-center">
-                  <span className="flex flex-col gap-1">
-                    <span className="text-body-sm font-medium">{c.label}</span>
-                    <span className="flex flex-wrap gap-1.5">
-                      <Tag tone="neutral">{c.datastoreType === "ordered" ? "Ordered" : d.standard}</Tag>
-                      {sharedUniverses.has(c.universeId) && <Tag tone="violet">{d.sameUniverse}</Tag>}
+              {pairs.map((pr) => (
+                <li key={pr.key} className="grid gap-3 px-4 py-4 md:grid-cols-[1fr_auto_1fr_auto] md:items-center md:gap-5">
+                  <PairSide hud={d.pairFrom} side={pr.latest.source} gameN={t.flow.gameN} />
+                  <ArrowRight className="size-4 rotate-90 text-signal md:rotate-0" aria-hidden="true" />
+                  <PairSide hud={d.pairTo} side={pr.latest.destination} gameN={t.flow.gameN} />
+                  <span className="flex items-center gap-3 md:justify-end">
+                    <span className="flex flex-col items-start gap-1 md:items-end">
+                      <MigrationStatusPill status={pr.latest.status} dryRun={pr.latest.dryRun} />
+                      {pr.runs > 1 && <span className="text-caption text-fg-3">{fill(d.pairCount, { n: pr.runs })}</span>}
                     </span>
+                    <Link href={`/dashboard/migrations/${pr.latest.id}`} className="inline-flex h-11 items-center border border-line-hover px-4 font-mono text-[12px] uppercase tracking-[0.1em] text-fg transition-colors hover:border-signal hover:text-signal md:h-10">
+                      {d.openPair}
+                    </Link>
                   </span>
-                  <span className="flex flex-col font-mono text-body-sm tracking-normal">
-                    {c.universeName && <span className="font-sans text-body-sm tracking-[0.025em] text-fg">{c.universeName}</span>}
-                    <span className="text-fg-2">
-                      <span className="text-fg-3 md:hidden">{d.universe}: </span>
-                      {c.universeId}
-                    </span>
-                    {c.placeId && (
-                      <span className="text-caption text-fg-3">
-                        {d.placeId}: {c.placeId}
-                      </span>
-                    )}
-                  </span>
-                  <span className="font-mono text-body-sm tracking-normal text-lilac [overflow-wrap:anywhere]">{c.datastoreName}</span>
-                  <span className="font-mono text-body-sm tracking-normal text-fg-2">{c.scope}</span>
-                  <span className="flex flex-col gap-0.5">
-                    <span className="truncate text-body-sm">{c.connection.name}</span>
-                    <StatusDot status={c.connection.status} label={t.connections.status[c.connection.status]} />
-                  </span>
-                  {manageDs && (
-                    <button
-                      onClick={() => removeConfig(c)}
-                      aria-label={`${t.common.delete} ${c.label}`}
-                      className="grid size-9 place-items-center justify-self-start rounded-md text-fg-3 hover:bg-danger-bg hover:text-danger md:justify-self-end"
-                    >
-                      <Trash className="size-4" aria-hidden="true" />
-                    </button>
-                  )}
                 </li>
               ))}
             </ul>
@@ -201,14 +190,38 @@ export default function ProjectDetailPage() {
         )}
       </Card>
 
-      {sharedUniverses.size > 0 && (
-        <p className="flex gap-2 rounded-md border border-plum bg-surface px-4 py-3 text-body-sm text-fg-2">
-          <InfoCircle className="mt-0.5 size-4 shrink-0 text-lilac" aria-hidden="true" />
-          {d.sameUniverseNote}
-        </p>
+      {/* Data yang tidak dipakai pasangan mana pun (sisa versi lama / pasangan yang dihapus) */}
+      {orphans.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <Hud as="h2">{d.orphanTitle}</Hud>
+            <p className="text-body-sm text-fg-3">{d.orphanBody}</p>
+          </div>
+          <ul className="divide-y divide-line border border-line bg-surface">
+            {orphans.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-body-sm text-fg">{c.universeName ?? fill(t.flow.gameN, { id: c.universeId })}</span>
+                  <span className="truncate font-mono text-caption tracking-normal text-fg-3">
+                    <span className="text-lilac">{c.datastoreName}</span> › {c.scope}
+                  </span>
+                </span>
+                {manageDs && (
+                  <button
+                    onClick={() => removeConfig(c)}
+                    aria-label={`${t.common.delete} ${c.datastoreName}`}
+                    className="grid size-11 shrink-0 place-items-center text-fg-3 hover:bg-danger-bg hover:text-danger"
+                  >
+                    <Trash className="size-4" aria-hidden="true" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
-      {adding && <DatastoreDialog projectId={id} onClose={() => setAdding(false)} onSaved={(c) => configs.setData((list) => [...(list ?? []), c])} />}
+      {adding && <DatastoreDialog projectId={id} existing={configs.data ?? []} onClose={() => setAdding(false)} onSaved={reloadAll} />}
       {editing && project.data && <ProjectDialog project={project.data} onClose={() => setEditing(false)} onSaved={(np) => project.setData(() => np)} />}
     </>
   );
@@ -220,5 +233,17 @@ function BackLink({ label }: { label: string }) {
       <NavArrowLeft className="size-4" aria-hidden="true" />
       {label}
     </Link>
+  );
+}
+
+function PairSide({ hud, side, gameN }: { hud: string; side: Side; gameN: string }) {
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      <Hud as="span">{hud}</Hud>
+      <span className="truncate text-body-sm font-medium text-fg">{side.universeName ?? fill(gameN, { id: side.universeId })}</span>
+      <span className="truncate font-mono text-caption tracking-normal text-fg-3">
+        <span className="text-lilac">{side.datastoreName}</span> › {side.scope}
+      </span>
+    </span>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { Check, NavArrowLeft, InfoCircle } from "iconoir-react";
 import { IssueList, Route, SideLabel } from "@/components/app/migration";
 import { useApi, useWorkspace } from "@/components/app/workspace";
@@ -13,14 +13,24 @@ import { useF, useI18n } from "@/i18n/client";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import type { Migration, Side, Validation } from "@/lib/types";
 
-// Wizard migrasi 5 langkah (PRD §8): Sumber → Tujuan → Atur → Tinjau → Jalankan (dry run).
+// Wizard pindahan 5 langkah: Sumber → Tujuan → Pengaturan → Periksa → Mulai (uji coba).
+// Dari dialog "Tambah pasangan data": ?project=&from=&to= → pasangan terpilih, langsung ke Pengaturan.
 
 type Cfg = Side & { projectId: string; projectName: string; connection: { name: string; status: string } };
 type Mode = "full" | "selected" | "prefix";
 type Strategy = "skip_existing" | "overwrite" | "fail_on_conflict" | "rename_key";
 
 export default function NewMigrationPage() {
+  return (
+    <Suspense>
+      <NewMigration />
+    </Suspense>
+  );
+}
+
+function NewMigration() {
   const { t } = useI18n();
+  const params = useSearchParams();
   const f = useF();
   const m = f.mig;
   const router = useRouter();
@@ -54,6 +64,21 @@ export default function NewMigrationPage() {
     }
     return [...map.values()];
   }, [configs.data]);
+  // Pasangan dari URL dipasang sekali setelah daftar data termuat
+  const [preset, setPreset] = useState(false);
+  if (!preset && configs.data) {
+    setPreset(true);
+    const all = configs.data;
+    const pf = all.find((c) => c.id === params.get("from"));
+    const pt = all.find((c) => c.id === params.get("to"));
+    if (pf && pt && pf.id !== pt.id && pf.projectId === pt.projectId) {
+      setProjectId(pf.projectId);
+      setSourceId(pf.id);
+      setDestId(pt.id);
+      setName(autoName(pf, pt));
+      setStep(2);
+    } else if (params.get("project") && all.some((c) => c.projectId === params.get("project"))) setProjectId(params.get("project")!);
+  }
   const inProject = (configs.data ?? []).filter((c) => c.projectId === projectId);
   const source = inProject.find((c) => c.id === sourceId);
   const dest = inProject.find((c) => c.id === destId);
@@ -175,7 +200,7 @@ export default function NewMigrationPage() {
                   {m.issues.SAME_UNIVERSE}
                 </p>
               )}
-              {dest && dest.universeId !== source.universeId && !paid && <p className="text-body-sm text-warn">{m.issues.PLAN_FEATURE}: cross-experience</p>}
+              {dest && dest.universeId !== source.universeId && !paid && <p className="text-body-sm text-warn">{m.crossPaid}</p>}
             </>
           )}
 
@@ -208,7 +233,6 @@ export default function NewMigrationPage() {
                       checked={strategy === k}
                       onChange={() => setStrategy(k)}
                       label={m.strategies[k]!}
-                      code={k}
                       disabled={!paid && k !== "skip_existing"}
                       extra={k !== "skip_existing" ? <PaidTag /> : null}
                       danger={k === "overwrite"}
@@ -262,7 +286,15 @@ export default function NewMigrationPage() {
               {t.common.back}
             </Button>
             {step < 3 ? (
-              <Button variant="primary" onClick={() => setStep((s) => s + 1)} disabled={!canNext}>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  // Nama pindahan otomatis dari pasangan (masih bisa diganti)
+                  if (step === 1 && source && dest && !name.trim()) setName(autoName(source, dest));
+                  setStep((s) => s + 1);
+                }}
+                disabled={!canNext}
+              >
                 {m.steps[step + 1]}
               </Button>
             ) : (
@@ -275,6 +307,11 @@ export default function NewMigrationPage() {
       )}
     </>
   );
+}
+
+function autoName(a: Cfg, b: Cfg) {
+  const n = a.universeId === b.universeId ? `${a.datastoreName} → ${b.datastoreName}` : `${a.universeName ?? a.datastoreName} → ${b.universeName ?? b.datastoreName}`;
+  return n.slice(0, 80);
 }
 
 function ConfigPicker({ label, configs, value, onChange }: { label: string; configs: Cfg[]; value: string; onChange: (v: string) => void }) {
@@ -305,7 +342,7 @@ function ConfigPicker({ label, configs, value, onChange }: { label: string; conf
   );
 }
 
-function Choice({ label, checked, onChange, name, disabled, extra, code, danger }: { label: string; checked: boolean; onChange: () => void; name: string; disabled?: boolean; extra?: React.ReactNode; code?: string; danger?: boolean }) {
+function Choice({ label, checked, onChange, name, disabled, extra, danger }: { label: string; checked: boolean; onChange: () => void; name: string; disabled?: boolean; extra?: React.ReactNode; danger?: boolean }) {
   return (
     <label
       className={cn(
@@ -321,7 +358,6 @@ function Choice({ label, checked, onChange, name, disabled, extra, code, danger 
           {label}
           {extra}
         </span>
-        {code && <code className="font-mono text-caption text-fg-3">{code}</code>}
       </span>
     </label>
   );
