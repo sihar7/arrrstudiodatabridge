@@ -76,7 +76,8 @@ function FirstMove({ done, list }: { done: boolean[]; list: Migration[] }) {
   // Tombol satu-satunya: tujuan bergantung langkah aktif
   const latest = list[0];
   const running = latest && ACTIVE.includes(latest.status);
-  let href = "/dashboard/start";
+  // Langkah 1 → pengaturan key (satu-satunya tempat), lalu kembali ke panduan
+  let href = cur === 0 ? "/dashboard/connections?new=1&next=%2Fdashboard%2Fstart" : "/dashboard/start";
   let label = o.cta[cur]!;
   if (running) {
     href = `/dashboard/migrations/${latest.id}`;
@@ -115,10 +116,26 @@ function FirstMove({ done, list }: { done: boolean[]; list: Migration[] }) {
   );
 }
 
+// Beranda hanya menampilkan yang butuh perhatian (sedang jalan, dijeda, gagal, ada masalah).
+// Daftar lengkap ada di Riwayat pindahan — tidak diulang di sini.
+const ATTENTION = ["queued", "running", "cancelling", "paused", "failed", "completed_with_errors"];
+
 function Recent({ list, date }: { list: Migration[]; date: (d: string) => string }) {
   const { t } = useI18n();
   const o = t.overview;
   if (!list.length) return <Empty icon={<DataTransferBoth />} text={t.run.emptyBody} />;
+  const watch = list.filter((m) => ATTENTION.includes(m.status) && !(m.dryRun && m.status === "completed_with_errors"));
+  if (!watch.length) {
+    return (
+      <div className="flex flex-col gap-3 border border-line bg-surface px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-body-sm text-fg-2">{o.allClear}</p>
+        <Link href="/dashboard/migrations" className="inline-flex min-h-11 items-center gap-1 text-body-sm text-link hover:underline">
+          {o.viewAll}
+          <ArrowRight className="size-3.5" aria-hidden="true" />
+        </Link>
+      </div>
+    );
+  }
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
@@ -129,7 +146,7 @@ function Recent({ list, date }: { list: Migration[]; date: (d: string) => string
         </Link>
       </div>
       <ul className="divide-y divide-line border border-line bg-surface">
-        {list.slice(0, 6).map((m) => {
+        {watch.slice(0, 6).map((m) => {
           const active = ACTIVE.includes(m.status);
           return (
             <li key={m.id}>

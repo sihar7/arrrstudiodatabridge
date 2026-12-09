@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo } from "react";
 import { DataTransferBoth, Plus } from "iconoir-react";
 import { MigrationStatusPill, Route } from "@/components/app/migration";
 import { useApi, useWorkspace } from "@/components/app/workspace";
@@ -12,13 +14,30 @@ import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import type { Migration } from "@/lib/types";
 
+// SATU-SATUNYA daftar pindahan. Halaman lain (beranda, proyek) hanya menautkan ke sini; ?project= memfilter per proyek.
 
 export default function MigrationsPage() {
+  return (
+    <Suspense>
+      <Migrations />
+    </Suspense>
+  );
+}
+
+function Migrations() {
   const { t, locale } = useI18n();
+  const params = useSearchParams();
+  const project = params.get("project");
   const f = useF();
   const { can } = useWorkspace();
   const list = useApi<Migration[]>("/migrations");
   const m = f.mig;
+  const projects = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const mg of list.data ?? []) map.set(mg.projectId, mg.projectName);
+    return [...map];
+  }, [list.data]);
+  const shown = (list.data ?? []).filter((mg) => !project || mg.projectId === project);
   const action = can("migrations.run") && (
     <Link href="/dashboard/start" className={ctaClass}>
       <Plus className="size-4" aria-hidden="true" />
@@ -36,11 +55,30 @@ export default function MigrationsPage() {
         </div>
       ) : list.error ? (
         <ErrorBox message={errorMessage(list.error, t.errors)} onRetry={list.reload} retry={t.common.retry} />
-      ) : !list.data?.length ? (
+      ) : !shown.length && !project ? (
         <Empty icon={<DataTransferBoth />} text={t.run.emptyBody} action={action} />
       ) : (
+        <>
+        {projects.length > 1 || project ? (
+          <nav aria-label={t.app.nav.projects} className="flex flex-wrap gap-2">
+            {[["", t.run.allProjects] as const, ...projects].map(([pid, name]) => {
+              const on = (project ?? "") === pid;
+              return (
+                <Link
+                  key={pid || "all"}
+                  href={pid ? `/dashboard/migrations?project=${pid}` : "/dashboard/migrations"}
+                  aria-current={on ? "page" : undefined}
+                  className={cn("inline-flex h-10 items-center border px-4 text-body-sm transition-colors", on ? "border-moss bg-fern text-fg" : "border-line text-fg-2 hover:border-line-hover hover:text-fg")}
+                >
+                  {name}
+                </Link>
+              );
+            })}
+          </nav>
+        ) : null}
+        {!shown.length && <Empty icon={<DataTransferBoth />} text={t.run.emptyBody} action={can("migrations.run") && project ? <Link href={`/dashboard/start?project=${project}`} className={ctaClass}>{t.overview.newMove}</Link> : action} />}
         <ul className="flex flex-col gap-3">
-          {list.data.map((mg) => (
+          {shown.map((mg) => (
             <li key={mg.id}>
               <Link
                 href={`/dashboard/migrations/${mg.id}`}
@@ -68,6 +106,7 @@ export default function MigrationsPage() {
             </li>
           ))}
         </ul>
+        </>
       )}
     </>
   );
