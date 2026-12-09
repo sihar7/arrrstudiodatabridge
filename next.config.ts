@@ -47,6 +47,7 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["iconoir-react"],
     // CSS Tailwind di-inline ke <head> → tanpa request CSS yang memblokir render (LCP mobile)
     inlineCss: true,
+    agentUpgrade: "security",
   },
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },
